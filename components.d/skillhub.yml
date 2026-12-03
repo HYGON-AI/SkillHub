@@ -10,3 +10,19 @@ skills:
 - path: skills/torch-trace-operator-profiler
   catalog_dir: torch-trace-operator-profiler
   category: Performance and Profiling
+- path: skills/cuda-kernel-optimizer
+  catalog_dir: cuda-kernel-optimizer
+  category: Operator Development
+- path: skills/hygon-hip-baseline-generator
+  catalog_dir: hygon-hip-baseline-generator
+  category: Operator Development
+  depends_on:
+  - hygon-hip-kernel-optimizer
+- path: skills/hygon-hip-kernel-optimizer
+  catalog_dir: hygon-hip-kernel-optimizer
+  category: Operator Development
+- path: skills/hygon-triton-kernel-optimizer
+  catalog_dir: hygon-triton-kernel-optimizer
+  category: Operator Development
+  depends_on:
+  - hygon-hip-kernel-optimizer

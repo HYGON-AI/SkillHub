@@ -10,6 +10,16 @@
       ]
     },
     {
+      "title": "Operator Development",
+      "description": "HYGON-AI skills for operator development workflows.",
+      "skills": [
+        "cuda-kernel-optimizer",
+        "hygon-hip-baseline-generator",
+        "hygon-hip-kernel-optimizer",
+        "hygon-triton-kernel-optimizer"
+      ]
+    },
+    {
       "title": "Performance and Profiling",
       "description": "HYGON-AI skills for performance and profiling workflows.",
       "skills": [
