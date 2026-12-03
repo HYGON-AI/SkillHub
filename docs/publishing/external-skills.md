@@ -84,7 +84,7 @@ that remote mirror path.
    existing branch or release tag. `catalog_dir` must be globally unique and
    match the Skill's frontmatter `name`. Skill Card source
    metadata must match the registered repository and source path. One component
-   registers one repository and one ref.
+   registers one repository and one ref. When packages must be installed together, register each package and list the direct companions in its `depends_on` field. See the [registry example](../../components.d/README.md#companion-skills).
 3. Import and validate from the SkillHub root:
 
    ```bash

@@ -26,9 +26,8 @@ Before synchronization or publication, record:
 - `SKILL.md` is at most 500 lines and contains clear trigger boundaries.
 - Frontmatter passes both the catalog's strict six-field/type checks and the
   pinned Agent Skills reference validator.
-- All required resources remain inside the installed skill directory.
-- No nested `SKILL.md`, sibling-skill dependency, symlink or escaping path is
-  present.
+- Required resources must ship in the skill or in a declared companion from the same component. Cross-package links must point to existing files in a direct dependency.
+- Nested `SKILL.md` files and symlinks are prohibited.
 - `skill-card.md` has schema version 1, matches the component source, and
   identifies owner, license and published lifecycle.
 - The Skill Card records runtime requirements and permissions, or links to them in SKILL.md.

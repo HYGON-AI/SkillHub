@@ -89,7 +89,7 @@ skills, validation tooling, and generated metadata:
 
 | Path | Purpose |
 | --- | --- |
-| [`skills/`](skills) | Flat catalog of published, independently installable skills |
+| [`skills/`](skills) | Flat catalog of published skills and their declared companions |
 | [`staging/`](staging) | Catalog-owned `SKILL.md.candidate` files that cannot be discovered |
 | [`components.d/`](components.d) | One reviewed registration per component, local or remote |
 | [`templates/`](templates) | Non-discoverable contribution scaffolds |
@@ -97,7 +97,7 @@ skills, validation tooling, and generated metadata:
 | [`docs/`](docs) | Architecture, admission and release policy |
 
 Every direct child of `skills/` is one catalog identity. Published skills must
-not contain nested `SKILL.md` files or depend on sibling skills. See the
+not contain nested `SKILL.md` files or depend on undeclared sibling skills. See the
 [normative repository layout](docs/architecture/repository-layout.md) and
 [admission policy](docs/governance/admission.md).
 
@@ -143,7 +143,7 @@ A local skill, which is the default:
 
 A remote component, when a product team opts in:
 
-1. Select a self-contained skill from any maintained GitHub repository; see the [external import guide](docs/publishing/external-skills.md).
+1. Select a skill and any companion packages from a maintained GitHub repository; see the [external import guide](docs/publishing/external-skills.md).
 2. A `components.d/<component>.yml` file records the repository, ref and source path.
 3. Synchronization mirrors the registered content and records the resolved commit and digest.
 4. The same admission and validation gates apply before the mirror lands.

@@ -60,3 +60,16 @@ Registration does not by itself grant published status. Every destination
 under `skills/` must also satisfy the flat per-skill layout, ownership,
 licensing, self-containment, and `skill-card.md` contracts
 described in [`docs/governance/admission.md`](../docs/governance/admission.md).
+
+## Companion skills
+
+A skill that needs another package from the same component can list its catalog name under `depends_on`:
+
+```yaml
+  - path: skills/kernel-profiler
+    catalog_dir: kernel-profiler
+    category: Performance and Profiling
+    depends_on: [kernel-tools]
+```
+
+Register `kernel-tools` as its own skill in the same file. Links into a direct companion must resolve to existing files. Each skill declares its own direct dependencies. The generated README and `catalog.json` list them. Select all required packages when installing, for example `npx skills add HYGON-AI/SkillHub --skill kernel-profiler kernel-tools`. This metadata does not change the external installer's selection.

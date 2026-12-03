@@ -64,11 +64,15 @@ def build_category_index(records):
         ])
         for record in items:
             name = record["spec"]["catalog_dir"]
+            description = markdown_escape(record["metadata"]["description"])
+            deps = record["spec"].get("depends_on", [])
+            if deps:
+                description += " Install alongside " + ", ".join("[`{}`](skills/{})".format(d, d) for d in deps) + "."
             lines.append("| [`{}`](skills/{}) | {} | {} |".format(
                 name,
                 name,
                 markdown_escape(record["component"]["name"]),
-                markdown_escape(record["metadata"]["description"]),
+                description,
             ))
     return "\n".join(lines)
 
@@ -102,6 +106,8 @@ def generated_files(components, records):
             ])),
             ("catalog_path", "skills/{}".format(name)),
         ]))
+        if spec.get("depends_on"):
+            catalog_skills[-1]["depends_on"] = spec["depends_on"]
 
     catalog = OrderedDict([
         ("schema_version", 1),
