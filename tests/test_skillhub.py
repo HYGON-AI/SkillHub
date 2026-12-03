@@ -98,6 +98,36 @@ class ComponentOwnerTests(unittest.TestCase):
             with self.assertRaisesRegex(CatalogError, "local repo must equal"):
                 load_components(root)
 
+    def test_companion_registration_and_links(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            registry = root / "components.d" / "example.yml"
+            registry.parent.mkdir()
+            spec = COMPONENT.format(repo="example/tools") + (
+                "    depends_on: [provider]\n"
+                "  - path: skills/provider\n    catalog_dir: provider\n    category: Developer Tools\n"
+            )
+            registry.write_text(spec, encoding="utf-8")
+            entry = load_components(root)[0]["skills"][0]
+            skill = root / "skills" / "example"
+            skill.mkdir(parents=True)
+            provider = skill.parent / "provider"
+            provider.mkdir()
+            (provider / "guide.md").touch()
+            (provider / "SKILL.md").touch()
+            deps = [skill.parent / name for name in entry["depends_on"]]
+            (skill / "SKILL.md").write_text("[guide](../provider/guide.md)", encoding="utf-8")
+            self.assertEqual(validate_markdown_links(skill, root, deps), [])
+            self.assertTrue(validate_markdown_links(skill, root))
+            self.assertEqual(validate_inline_skill_dependencies(skill, "`../provider/SKILL.md`", root, deps), [])
+            (skill / "SKILL.md").write_text("[missing](../provider/no-file.md) [outside](../../components.d/example.yml)", encoding="utf-8")
+            self.assertEqual(len(validate_markdown_links(skill, root, deps)), 2)
+            for invalid in ("[example]", "[unknown]", "provider", "[provider, provider]"):
+                with self.subTest(invalid=invalid):
+                    registry.write_text(spec.replace("[provider]", invalid), encoding="utf-8")
+                    with self.assertRaises(CatalogError):
+                        load_components(root)
+
     def test_category_allowlist_is_stable(self):
         self.assertEqual(ALLOWED_CATEGORIES, frozenset({
             "Governance and Compliance",

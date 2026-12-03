@@ -187,7 +187,7 @@ discovery.
 - Keep `SKILL.md` at or below 500 lines; move details into `references/`.
 - Keep the published catalog flat. Do not place another `SKILL.md` inside a skill.
 - Remove scaffold placeholders and every `.template` file before publication.
-- Bundle every required dependency inside the skill directory. Do not depend on sibling skills or source-repository files that an installer will not copy.
+- Bundle required resources in the skill, or declare companion skills from the same component with `depends_on`. Install the declared packages side by side. See [component registration](components.d/README.md).
 - Add a schema-versioned `skill-card.md` with machine-readable owner, source,
   license and lifecycle frontmatter plus the required human-readable sections.
 - Review runtime requirements and permissions in the Skill Card or linked SKILL.md.
@@ -210,7 +210,7 @@ discovery.
 - [ ] The installed skill retains required LICENSE and NOTICE material.
 - [ ] Scripts were reviewed and tested.
 - [ ] `skill-card.md` identifies owner, source, license, lifecycle, and runtime permissions.
-- [ ] The skill contains no nested `SKILL.md` or sibling-skill dependency.
+- [ ] The skill contains no nested `SKILL.md` or undeclared sibling-skill dependency.
 - [ ] `python3 scripts/validate_skills.py` passes.
 - [ ] `python3 scripts/validate_agent_skills_spec.py` passes against the pinned reference implementation.
 - [ ] `python3 scripts/generate_catalog.py --check` passes.

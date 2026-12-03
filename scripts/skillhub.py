@@ -37,7 +37,7 @@ ALLOWED_COMPONENT_FIELDS = frozenset((
     "name", "repo", "ref", "local", "description", "skills",
 ))
 ALLOWED_COMPONENT_SKILL_FIELDS = frozenset((
-    "path", "catalog_dir", "category",
+    "path", "catalog_dir", "category", "depends_on",
 ))
 ALLOWED_CATEGORIES = frozenset((
     "Governance and Compliance",
@@ -257,6 +257,22 @@ def load_components(root=ROOT):
                 "catalog_dir": catalog_dir,
                 "category": category,
             })
+
+        names = {entry["catalog_dir"] for entry in normalized_skills}
+        for entry, raw in zip(normalized_skills, data["skills"]):
+            if "depends_on" not in raw:
+                continue
+            deps = raw["depends_on"]
+            name = entry["catalog_dir"]
+            if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
+                raise CatalogError("{}: depends_on must be a list of skill names".format(name))
+            for dep in deps:
+                if dep == name or dep not in names:
+                    raise CatalogError("{}: dependency '{}' must be another skill in this component".format(name, dep))
+            if len(set(deps)) != len(deps):
+                raise CatalogError("{}: duplicate depends_on entry".format(name))
+            if deps:
+                entry["depends_on"] = deps
 
         normalized = dict(data)
         normalized.update({
@@ -704,7 +720,7 @@ def validate_admission_exceptions(components, root=ROOT):
     return errors
 
 
-def validate_inline_skill_dependencies(skill_dir, text, root=ROOT):
+def validate_inline_skill_dependencies(skill_dir, text, root=ROOT, dependencies=()):
     """Reject references to sibling skills that are absent after installation."""
     errors = []
     for target in INLINE_SKILL_PATH_RE.findall(text):
@@ -712,6 +728,9 @@ def validate_inline_skill_dependencies(skill_dir, text, root=ROOT):
         try:
             candidate.relative_to(skill_dir.resolve())
         except ValueError:
+            if (not Path(target).is_absolute() and candidate.is_file()
+                    and any(candidate == directory / "SKILL.md" for directory in dependencies)):
+                continue
             errors.append("{}/SKILL.md: inline dependency escapes skill directory: {}".format(
                 skill_dir.relative_to(root), target))
             continue
@@ -724,7 +743,7 @@ def validate_inline_skill_dependencies(skill_dir, text, root=ROOT):
     return errors
 
 
-def validate_markdown_links(skill_dir, root=ROOT):
+def validate_markdown_links(skill_dir, root=ROOT, dependencies=()):
     errors = []
     for markdown in sorted(skill_dir.rglob("*.md")):
         try:
@@ -740,6 +759,9 @@ def validate_markdown_links(skill_dir, root=ROOT):
             try:
                 candidate.relative_to(skill_dir.resolve())
             except ValueError:
+                if (not Path(target).is_absolute() and candidate.is_file()
+                        and any(directory in candidate.parents for directory in dependencies)):
+                    continue
                 errors.append("{}: link escapes skill directory: {}".format(
                     markdown.relative_to(root), target))
                 continue
@@ -798,10 +820,11 @@ def validate_catalog(root=ROOT):
                     if pattern.search(content):
                         errors.append("{}: possible hard-coded {}".format(path.relative_to(root), label))
 
-        errors.extend(validate_markdown_links(record["dir"], root))
+        dependencies = [skills_dir.resolve() / name for name in record["spec"].get("depends_on", [])]
+        errors.extend(validate_markdown_links(record["dir"], root, dependencies))
 
         errors.extend(validate_inline_skill_dependencies(
-            record["dir"], record["text"], root))
+            record["dir"], record["text"], root, dependencies))
 
         skill_card = record["dir"] / "skill-card.md"
         if not skill_card.is_file():

@@ -9,8 +9,8 @@ product repository is an explicit opt-in, and the separation prevents such a
 mirror from becoming a second hand-edited source of truth.
 
 The published catalog is deliberately flat. Every direct child of `skills/`
-is one independently installable skill, and a published skill must not contain
-another `SKILL.md`. Orchestration belongs in the parent instructions while
+is one published skill. Install each skill with any companions declared by its
+component. A skill must not contain another `SKILL.md`. Orchestration belongs in the parent instructions while
 supporting material belongs in `references/` with ordinary Markdown names.
 
 ## Normative tree
@@ -25,7 +25,7 @@ skillhub/
 ├── staging/                  # Catalog-owned SKILL.md.candidate files
 ├── templates/                # Non-discoverable contribution scaffolds
 ├── tests/                    # Validator, generator and fixture tests
-├── skills/                   # Published, flat, independently installable skills
+├── skills/                   # Published skill packages in a flat catalog
 ├── admission-exceptions.yml  # Time-bounded rejected or deferred candidates
 ├── catalog.json              # Generated catalog metadata
 ├── skills.sh.json            # Generated skills CLI metadata

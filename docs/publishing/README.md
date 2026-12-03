@@ -17,7 +17,7 @@ For the step-by-step contributor path, see
 
 ## Remote product skill (opt-in)
 
-1. Select a self-contained skill on a maintained ref in any GitHub repository.
+1. Select a skill and any declared companions on a maintained ref in any GitHub repository.
 2. Add or update `components.d/<component>.yml` in this repository.
 3. Preview synchronization and review the resolved repository, ref, source
    path and catalog destination.
