@@ -20,7 +20,7 @@ yuguo-jack
 
 ## Source
 
-This package is maintained in SkillHub. The original package is pinned at [yuguo-Jack/cuda-optimized-skill](https://github.com/yuguo-Jack/cuda-optimized-skill/tree/5e4d1a787cfa67e9109e8825664489b62419caaf/skills/hygon-hip-baseline-generator). The SkillHub edition uses HCU terminology.
+This package is maintained in SkillHub. The original package is pinned at [yuguo-Jack/cuda-optimized-skill](https://github.com/yuguo-Jack/cuda-optimized-skill/tree/5e4d1a787cfa67e9109e8825664489b62419caaf/skills/hygon-hip-baseline-generator).
 
 ## License
 
