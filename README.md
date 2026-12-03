@@ -107,7 +107,7 @@ not contain nested `SKILL.md` files or depend on undeclared sibling skills. See 
 
 | Product | Description | Skills |
 |---|---|---|
-| **SkillHub** | Publicly approved HYGON-AI Agent Skills. | [`skillhub-contributor`](skills/skillhub-contributor), [`torch-trace-operator-profiler`](skills/torch-trace-operator-profiler) |
+| **SkillHub** | Publicly approved HYGON-AI Agent Skills. | [`cuda-kernel-optimizer`](skills/cuda-kernel-optimizer), [`hygon-hip-baseline-generator`](skills/hygon-hip-baseline-generator), [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer), [`hygon-triton-kernel-optimizer`](skills/hygon-triton-kernel-optimizer), [`skillhub-contributor`](skills/skillhub-contributor), [`torch-trace-operator-profiler`](skills/torch-trace-operator-profiler) |
 
 <!-- catalog:end -->
 
@@ -115,13 +115,22 @@ not contain nested `SKILL.md` files or depend on undeclared sibling skills. See 
 
 <!-- categories:start -->
 
-2 skills across 2 categories.
+6 skills across 3 categories.
 
 ### Developer Tools
 
 | Skill | Product | Description |
 |---|---|---|
 | [`skillhub-contributor`](skills/skillhub-contributor) | SkillHub | Create, review, and onboard portable Agent Skills into HYGON-AI SkillHub. Use when adding a new SKILL.md to the catalog, registering a local or remote component in components.d, preparing a SkillHub contribution, or diagnosing catalog validation and synchronization failures. |
+
+### Operator Development
+
+| Skill | Product | Description |
+|---|---|---|
+| [`cuda-kernel-optimizer`](skills/cuda-kernel-optimizer) | SkillHub | Iteratively optimize a CUDA/CUTLASS/Triton kernel only when strict on-device compilation, correctness, timing, and NCU evidence gates pass. |
+| [`hygon-hip-baseline-generator`](skills/hygon-hip-baseline-generator) | SkillHub | 从 Torch、Triton、TileLang、Python 或 CUDA 参考实现建立海光 HCU HIP 算子的独立正确性基线，梳理数值、布局和输入输出契约，生成保守脚手架并移交 HIP 优化流程。用于缺少可运行 HIP 基线、CUDA 到 HCU 移植和算子测试准备。 Install alongside [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer). |
+| [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer) | SkillHub | 在海光 HCU 上开发和优化 HIP/C++、CK Tile 算子，通过明确的数值/布局契约、正确性与多规模性能回归、XProf/XCompute 或 DTK hipprof 和目标 ISA 证据推进迭代。适用于已有 HIP 基线、CUDA 移植和 HCU kernel 调优；只有 Python/Triton reference 时先生成可验证基线。 |
+| [`hygon-triton-kernel-optimizer`](skills/hygon-triton-kernel-optimizer) | SkillHub | 分析和优化海光 HCU 上手写 Triton 或 TorchInductor 生成算子，结合热点追踪、autotune 输入捕获、目标 ISA、数值与多规模回归以及端到端验证。适用于 Triton kernel 调优、编译器 lowering 排查、attention/MoE 与模型局部优化。 Install alongside [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer). |
 
 ### Performance and Profiling
 

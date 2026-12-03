@@ -1,0 +1,258 @@
+{
+  "$note": "Non-exhaustive heuristic instruction discovery, not a target capability matrix. For new forms, consult current target release notes via HCU-Knowledge and actual compiler output (hcu-isa-guide.md). Symbol/target/build identity, data hazards and semantic mechanism require separate review; missing patterns are inconclusive.",
+  "$version": "2.1",
+  "methods": {
+    "compute.mmac_tensor_core": {
+      "isa_patterns": [
+        "\\bv_mmac(?:_[a-z0-9]+)+\\b"
+      ],
+      "require_any": true,
+      "note": "HCU matrix instructions are discovery evidence. Review actual v_mmac operand/layout semantics and scoped measurements; builtin names alone prove no lowering."
+    },
+    "compute.mixed_precision_fp8_bf8": {
+      "isa_patterns": [
+        "\\bv_(?:cvt|mmac)[a-z0-9_]*(?:fp8|bf8|tf32)[a-z0-9_]*\\b"
+      ],
+      "require_any": true,
+      "note": "Legacy FP8/BF8/TF32 strategy. gfx946 scale-aware FP4/FP6 requires its separate scoped strategy and exact compiler validation."
+    },
+    "compute.launch_config_wave64": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Launch geometry is verified by timing and occupancy/PMC evidence."
+    },
+    "compute.thread_coarsening": {
+      "isa_patterns": [
+        "\\bv_fma",
+        "\\bv_fmac",
+        "\\bv_add",
+        "\\bv_add_lshl",
+        "\\bv_mul",
+        "\\bv_pk_(?:add|mul|fma)",
+        "\\bv_mad",
+        "\\bvop3r"
+      ],
+      "require_any": true,
+      "note": "Dense VALU arithmetic after coarsening or register tiling."
+    },
+    "compute.register_pressure_control": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Verified by dccobjdump resource usage, hipcc resource usage, occupancy, and timing."
+    },
+    "compute.fast_math_intrinsics": {
+      "isa_patterns": [
+        "\\bv_rcp",
+        "\\bv_rsq",
+        "\\bv_sqrt",
+        "\\bv_sin",
+        "\\bv_cos",
+        "\\bv_exp",
+        "\\bv_log"
+      ],
+      "require_any": true,
+      "note": "Fast math lowering is instruction- and tolerance-specific."
+    },
+    "compute.inline_asm_builtin": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Case-specific; compare dccobjdump against intended asm or target-compiled low-level code."
+    },
+    "memory.coalesced_access": {
+      "isa_patterns": [
+        "\\bglobal_(?:load|store)_[a-z0-9x_]+\\b",
+        "\\bbuffer_(?:load|store)_[a-z0-9x_]+\\b",
+        "\\bflat_(?:load|store)_[a-z0-9x_]+\\b"
+      ],
+      "require_any": true,
+      "note": "Global/buffer/flat memory path should be visible; coalescing quality also needs address mapping and counters."
+    },
+    "memory.vectorized_global_access": {
+      "isa_patterns": [
+        "\\b(?:global|buffer|flat)_(?:load|store)_dwordx[234]\\b",
+        "\\b(?:global|buffer|flat)_(?:load|store)_b(?:64|128)\\b"
+      ],
+      "require_any": true,
+      "note": "Packed global-memory operations should be visible when vectorization survives lowering."
+    },
+    "memory.aligned_layout_transform": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Layout transforms are verified by address/stride logic, coalescing metrics, and end-to-end timing."
+    },
+    "memory.lds_tiling": {
+      "isa_patterns": [
+        "\\bds_read",
+        "\\bds_write",
+        "\\bds_read2",
+        "\\bds_write2",
+        "\\blds\\b"
+      ],
+      "require_any": true,
+      "note": "LDS traffic indicates shared-memory tiling."
+    },
+    "memory.global_to_lds_async": {
+      "isa_patterns": [
+        "\\b(?:buffer|global)_load_[a-z0-9x_]+\\b.*\\blds\\b"
+      ],
+      "require_any": true,
+      "note": "Builtin/IR names are source clues, not machine mnemonics. Confirm exact target lowering, wait domain and LDS visibility.",
+      "source_patterns": [
+        "\\b__builtin_amdgcn_raw_buffer_load_lds\\b"
+      ]
+    },
+    "memory.matrix_load_mls": {
+      "isa_patterns": [
+        "\\bmatrix_load(?:_[a-z0-9]+)+\\b"
+      ],
+      "require_any": true,
+      "note": "Exact MLS forms differ across gfx936/938/946; see hcu-isa-guide.md. Names do not prove compatible descriptors/layouts."
+    },
+    "memory.ds_read_matrix_layout": {
+      "isa_patterns": [
+        "\\bds_read_m32x16_b16(?:_alt)?\\b",
+        "\\bds_read_m32x32_b8\\b",
+        "\\bds_read_m32x64_b4\\b",
+        "\\bds_read_m32x8_b32\\b",
+        "\\bds_read_matrix(?:_trans)?_format_[a-z0-9_]+\\b"
+      ],
+      "require_any": true,
+      "note": "Hygon matrix-read layout contract from LDS. The m32x16/m32x32 forms are source-backed by microbenchmarks; m32x64_b4 and m32x8_b32 are manual-backed and should be source-probed before use."
+    },
+    "memory.lds_bank_conflict": {
+      "isa_patterns": [
+        "\\bds_read",
+        "\\bds_write",
+        "\\bxor\\b",
+        "\\bv_xor",
+        "\\bs_lshr",
+        "\\bv_lshr"
+      ],
+      "require_any": true,
+      "note": "Layout change is primarily verified by PMC bank-conflict counters; swizzle may appear as xor/shift address math."
+    },
+    "memory.cache_policy_glc_slc": {
+      "isa_patterns": [
+        "\\bglc\\b",
+        "\\bslc\\b"
+      ],
+      "require_any": true,
+      "note": "Cache/coherency modifiers must appear on the intended memory ops."
+    },
+    "memory.ck_tile_named_pipeline": {
+      "isa_patterns": [
+        "\\bv_mmac",
+        "\\bds_read",
+        "\\bmatrix_load",
+        "\\bbuffer_load_.*\\blds\\b"
+      ],
+      "require_any": true,
+      "note": "CK Tile HCU fast paths normally lower to MMAC/LDS/MLS or direct LDS loader instructions."
+    },
+    "memory.epilogue_fusion": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Verified by source structure, fewer launches/global passes, and timing."
+    },
+    "latency.waitcnt_pipeline": {
+      "isa_patterns": [
+        "\\bs_waitcnt\\b.*\\b(?:vmcnt|lgkmcnt|expcnt)\\(",
+        "\\bs_waitcnt_vbcnt\\b"
+      ],
+      "require_any": true,
+      "note": "Wait domain follows the exact operation and target, including documented bypass paths; static wait sites do not measure stalls."
+    },
+    "latency.reduce_barrier": {
+      "isa_patterns": [
+        "\\bs_barrier\\b"
+      ],
+      "require_any": true,
+      "note": "Absence/reduction must be checked against the previous dump."
+    },
+    "latency.wavefront_shuffle_ds_bpermute": {
+      "isa_patterns": [
+        "\\bds_bpermute",
+        "\\bds_permute",
+        "\\bshfl",
+        "\\bpermute"
+      ],
+      "require_any": true,
+      "note": "Wavefront exchange through DS routing or HIP shuffle lowering."
+    },
+    "latency.ilp_unroll": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Verified by schedule shape, lower loop overhead, and timing; no universal single mnemonic."
+    },
+    "latency.persistent_scheduler": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Persistent scheduling is verified by grid/work-loop structure and timing."
+    },
+    "latency.split_k_streamk": {
+      "isa_patterns": [
+        "\\bglobal_atomic",
+        "\\bflat_atomic",
+        "\\bbuffer_atomic",
+        "\\bs_waitcnt",
+        "\\bs_barrier"
+      ],
+      "require_any": true,
+      "note": "Split-K/Stream-K may use atomics, partial stores, barriers, or a combine kernel; source and timing evidence are required."
+    },
+    "latency.salu_valu_phase_balance": {
+      "isa_patterns": [
+        "\\bs_add",
+        "\\bs_mul",
+        "\\bs_lshr",
+        "\\bs_and",
+        "\\bv_add",
+        "\\bv_mul"
+      ],
+      "require_any": true,
+      "note": "Balance is verified by schedule/metric movement, not one mnemonic."
+    },
+    "latency.sqtt_stall_triage": {
+      "isa_patterns": [],
+      "require_any": true,
+      "note": "Diagnostic only; use supported XProf/XCompute or hipprof SQTT artifacts with actual tool and kernel identity."
+    },
+    "compute.shaobo_mx_low_precision": {
+      "isa_patterns": [
+        "\\bv_mmac_scale_[a-z0-9_]+\\b",
+        "\\bv_cvt_scale_[a-z0-9_]+\\b",
+        "\\bds_scale_copy_(?:buf2ds|ds2buf)\\b"
+      ],
+      "require_any": true,
+      "note": "Documented gfx946 discovery patterns, not a compiler or hardware support verdict. Check hcu-isa-guide.md and probe exact target."
+    },
+    "compute.shaobo_wdra": {
+      "isa_patterns": [
+        "\\bs_set_vgpr_size(?:_prsv)?\\b"
+      ],
+      "require_any": true,
+      "note": "Static s_set_vgpr_size discovery; legacy method ID. Declaration, actual initialization protocol, target and measured resources must be verified separately."
+    },
+    "memory.shaobo_tls": {
+      "isa_patterns": [
+        "\\btensor_load\\b"
+      ],
+      "require_any": true,
+      "note": "Documented gfx946 discovery patterns, not a compiler or hardware support verdict. Check hcu-isa-guide.md and probe exact target."
+    },
+    "latency.shaobo_abarrier_ebarrier": {
+      "isa_patterns": [
+        "\\bs_(?:abarrier|ebarrier)_[a-z0-9_]+\\b"
+      ],
+      "require_any": true,
+      "note": "Documented gfx946 discovery patterns, not a compiler or hardware support verdict. Check hcu-isa-guide.md and probe exact target."
+    },
+    "latency.hcu_ebarrier": {
+      "isa_patterns": [
+        "\\bs_ebarrier_[a-z0-9_]+\\b"
+      ],
+      "require_any": true,
+      "note": "Presence does not validate count/participants/slot reuse or prove progress."
+    }
+  }
+}

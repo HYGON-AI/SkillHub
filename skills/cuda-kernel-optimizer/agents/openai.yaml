@@ -1,0 +1,7 @@
+interface:
+  display_name: "Cuda Kernel Optimizer"
+  short_description: "Iteratively optimize a CUDA/CUTLASS/Triton kernel only when strict on-device compilation, correctnes"
+  default_prompt: "Use $cuda-kernel-optimizer to describe a representative task."
+
+policy:
+  allow_implicit_invocation: true
