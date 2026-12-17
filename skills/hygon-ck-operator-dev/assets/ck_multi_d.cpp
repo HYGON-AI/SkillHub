@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
+// See ../NOTICE for the referenced CK example's attribution and MIT license.
+
 // Fixed-shape CK Tile correctness lab. Input and reference come from multi_d.py.
 // Compile in the target CK build, with the same flags as tile_example_gemm_multi_d.
 #include "ck_tile/host.hpp"

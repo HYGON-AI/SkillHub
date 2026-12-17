@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
+// See ../../NOTICE for the referenced CK example's attribution and MIT license.
+
 // Eager inference example. A[M,K], B[K,N], C[M,N] are row-major FP16.
 // Uses the HCU CK Universal GEMM adapter with FP32 accumulation.
 #include <torch/extension.h>

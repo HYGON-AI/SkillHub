@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
 """Generate little-endian FP16 inputs, or check HCU output. Python 3.8+."""
 import argparse
 import math
