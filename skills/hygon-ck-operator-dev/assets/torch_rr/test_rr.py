@@ -5,7 +5,7 @@ import ck_rr_lab
 def main():
     torch.manual_seed(318)
     if not torch.version.hip or not torch.cuda.is_available():
-        raise RuntimeError("a HIP GPU is required")
+        raise RuntimeError("a HIP-enabled HCU is required")
     with torch.inference_mode(), torch.cuda.stream(torch.cuda.Stream()):
         for m,n,k in [(256,256,128), (129,264,136), (257,520,256)]:
             # Small integer inputs allow an exact FP16 result and FP32 accumulation.

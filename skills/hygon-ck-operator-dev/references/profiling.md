@@ -19,7 +19,7 @@ bench=("$BUILD/bin/tile_example_gemm_basic" -b=1 -m=128 -n=128 -k=64 -v=1 -warmu
 "${bench[@]}" 2>&1 | tee "$out/check.log"
 ```
 
-`BUILD` 是已配置的 HCU 示例构建目录。`-b` 在此表示 kbatch。仅在无可见性限制的独占环境，才可在启动进程前按获分配的编号设置 `export HIP_VISIBLE_DEVICES="$GPU_ID"`。容器内逻辑编号可能重排。记录设备标识和运行时实际架构。
+`BUILD` 是已配置的 HCU 示例构建目录。`-b` 在此表示 kbatch。仅在无可见性限制的独占环境，才可在启动进程前按获分配的编号设置 `export HIP_VISIBLE_DEVICES="$HCU_ID"`。容器内逻辑编号可能重排。记录设备标识和运行时实际架构。
 
 上述小例只用于验证工具。分析客户模型时，把 `bench` 数组改成能命中目标实现的最短复现命令，固定输入、流和迭代数。先从时间线标出模块、符号、grid、block、序号、执行时长和调用次数。剔除初始化及参考算子。状态更新型算子要在每次重放前复位，保留一次无采集的正确性记录。
 

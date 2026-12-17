@@ -16,7 +16,7 @@
     },
     {
       "name": "hygon-ck-operator-dev",
-      "description": "在海光 GPU（Hygon DCU/HCU）上开发、移植、调试和优化 Composable Kernel 算子。适用于 CK Tile 组合、传统 CK Device Operator、MMAC 布局、GEMM 与融合算子、框架扩展、精度回归和性能派发。用户给出参考实现、模型输入或已有 CK 代码并要求落地时使用。纯 Triton 或通用 HIP 任务无需使用。",
+      "description": "在海光 HCU 上开发、移植、调试和优化 Composable Kernel 算子。适用于 CK Tile 组合、传统 CK Device Operator、MMAC 布局、GEMM 与融合算子、框架扩展、精度回归和性能派发。用户给出参考实现、模型输入或已有 CK 代码并要求落地时使用。纯 Triton 或通用 HIP 任务无需使用。",
       "category": "Operator Development",
       "product": "SkillHub",
       "source": {

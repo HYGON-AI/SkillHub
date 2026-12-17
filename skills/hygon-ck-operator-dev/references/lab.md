@@ -46,7 +46,7 @@ echo "$work"
 python3 "$SKILL_DIR/scripts/multi_d.py" --make "$work/case" --seed 1701
 ```
 
-CPU 自测含单点矩阵乘、尾元素破坏、NaN、Inf 和截断。`--make` 拒绝覆盖已有目录。没有设备也可检查生成的数据和地址公式。禁止拿参考文件充当 GPU 产物。
+CPU 自测含单点矩阵乘、尾元素破坏、NaN、Inf 和截断。`--make` 拒绝覆盖已有目录。没有设备也可检查生成的数据和地址公式。禁止拿参考文件充当 HCU 产物。
 
 ## 在 Linux 海光开发环境编译
 
@@ -109,7 +109,11 @@ add_executable(ck_multi_d_lab EXCLUDE_FROM_ALL ck_multi_d_lab.cpp)
 target_link_libraries(ck_multi_d_lab PRIVATE utility)
 CMAKE
 cd "$work/build"
-CK_GPU_TARGETS="$GFX" bash "$work/src/script/cmake-ck-dev.sh" "$work/src" 2>&1 | tee configure.log
+configure="$work/src/script/cmake-ck-dev.sh"
+# 从当前 CK 脚本读取唯一的目标架构变量，避免误用默认架构。
+target_var=$(awk -F= '/^CK_[A-Z0-9_]+_TARGETS=/ { key=$1; n++ } END { if (n==1) print key }' "$configure")
+: "${target_var:?check the target architecture setting in cmake-ck-dev.sh}"
+env "$target_var=$GFX" bash "$configure" "$work/src" 2>&1 | tee configure.log
 cmake --build . --target ck_multi_d_lab -j 4 2>&1 | tee build.log
 ./bin/ck_multi_d_lab "$work/case/input.bin" "$work/case/output.bin"
 python3 "$SKILL_DIR/scripts/multi_d.py" --check "$work/case"

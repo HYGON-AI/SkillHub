@@ -90,11 +90,11 @@ print("backends", config.max_autotune_gemm_backends)
 for key in ("arch", "ck_supported_arch"):
     print(key, getattr(config.rocm, key, None))
 if torch.version.hip and torch.cuda.is_available():
-    print("gpu", torch.cuda.get_device_properties(torch.cuda.current_device()))
+    print("HCU", torch.cuda.get_device_properties(torch.cuda.current_device()))
 PY
 ```
 
 1. **发现**　`import ck4inductor` 只证明模块可导入。逐一检查 `try_import_ck_lib` 所需的生成器、实例描述文件以及 `include`、`library` 的实际内容。候选数量也可能受过滤规则影响。用实际生成的最小编译单元验证头文件可独立编译。
 2. **宏和包含顺序**　部分海光源码在 `include/ck/config.h` 提供 `CK_EXPERIMENTAL_BIT_INT_EXTENSION` 和 INT8、FP8、BF8、FP16、BF16、FP32、FP64 的默认宏。CMake 生成版可能不同。用 JIT 日志中的真实 include 和宏参数预处理，查看 `-H` 与 `-E -dM` 输出，避免混入其他版本的头文件。宏存在只表示类型可见，另查设备代码守卫。
-3. **筛选**　沿目标版本的 `use_ck_template` 查 HIP、GPU 张量、自动调优、设备架构与 `ck_supported_arch` 交集、dtype 和包导入。所查 PyTorch 分支默认仅列 gfx90a、gfx942、gfx950。若目标未进入名单，安装包或把 `CK`、`CKTILE` 加入后端列表均不足以启用该路径。先用独立扩展核验算子，框架适配必须包含实际目标的模板、构建和回归验证。
+3. **筛选**　沿目标版本的 `use_ck_template` 查 HIP、HCU 张量、自动调优、设备架构与 `ck_supported_arch` 交集、dtype 和包导入。所查 PyTorch 分支默认仅列 gfx90a、gfx942、gfx950。若目标未进入名单，安装包或把 `CK`、`CKTILE` 加入后端列表均不足以启用该路径。先用独立扩展核验算子，框架适配必须包含实际目标的模板、构建和回归验证。
 4. **入选与执行**　对 `mm` 等具体操作查看后端名称、布局和尺寸过滤、生成源码、编译日志、候选耗时和最终符号。保留通用回退。分别报告冷启动、缓存复用与常规模型调用，验证去除强制选择后确实命中。

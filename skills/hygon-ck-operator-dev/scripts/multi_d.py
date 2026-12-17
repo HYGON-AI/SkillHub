@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate little-endian FP16 inputs, or check GPU output. Python 3.8+."""
+"""Generate little-endian FP16 inputs, or check HCU output. Python 3.8+."""
 import argparse
 import math
 from pathlib import Path

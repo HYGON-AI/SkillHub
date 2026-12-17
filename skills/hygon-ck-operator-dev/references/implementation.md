@@ -30,7 +30,7 @@
 
 ## 传统 CK Device Operator
 
-由调用者定位 `include/ck/tensor_operation/gpu/device/` 中的接口，沿 device → grid → block → warp 查看实现。若库按工厂提供实例，核对 `library/src/tensor_operation_instance_hcu/`、实例声明、编译条件与链接清单。部分工程直接实例化模板。
+从调用点出发，在 `include/ck/tensor_operation/` 下按接口名查找设备头文件（如 `device_gemm.hpp`），沿 device → grid → block → warp 查看实现。若库按工厂提供实例，核对 `library/src/tensor_operation_instance_hcu/`、实例声明、编译条件与链接清单。部分工程直接实例化模板。
 
 ```text
 根据 dtype、layout、元素操作和架构枚举候选
@@ -56,7 +56,11 @@ set -euo pipefail
 build=$(mktemp -d)
 echo "$build"
 cd "$build"
-CK_GPU_TARGETS="$GFX" bash "$CK_ROOT/script/cmake-ck-dev.sh" "$CK_ROOT" 2>&1 | tee config.log
+configure="$CK_ROOT/script/cmake-ck-dev.sh"
+# 从当前 CK 脚本读取唯一的目标架构变量，避免误用默认架构。
+target_var=$(awk -F= '/^CK_[A-Z0-9_]+_TARGETS=/ { key=$1; n++ } END { if (n==1) print key }' "$configure")
+: "${target_var:?check the target architecture setting in cmake-ck-dev.sh}"
+env "$target_var=$GFX" bash "$configure" "$CK_ROOT" 2>&1 | tee config.log
 cmake --build . --target tile_example_gemm_basic -j 4 2>&1 | tee build.log
 ./bin/tile_example_gemm_basic -b=1 -m=128 -n=128 -k=64 -v=1 -warmup=0 -repeat=1
 ```

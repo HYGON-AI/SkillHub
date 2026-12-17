@@ -1,4 +1,4 @@
 interface:
   display_name: "海光 CK 高性能算子开发"
-  short_description: "在海光 GPU 上开发、验证和调优 CK Tile 与传统 CK 算子"
+  short_description: "在海光 HCU 上开发、验证和调优 CK Tile 与传统 CK 算子"
   default_prompt: "用 $hygon-ck-operator-dev 根据我的参考实现和输入形状开发海光 CK 算子，验证正确性和实际派发，再评估性能。"

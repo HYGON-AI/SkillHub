@@ -9,7 +9,7 @@
 
 ## 建立可比较的计时
 
-1. 冻结基线、候选、编译 flags、产物哈希、GPU、空闲情况、时钟范围、输入和运行脚本。保持相同的图模式、缓冲区复用、预热、重复次数及计时边界。排除首次构建的稳态对比另报首次调用开销。
+1. 冻结基线、候选、编译 flags、产物哈希、HCU、空闲情况、时钟范围、输入和运行脚本。保持相同的图模式、缓冲区复用、预热、重复次数及计时边界。排除首次构建的稳态对比另报首次调用开销。
 2. 在同一流记录 HIP Event 的起止并同步结束事件，按实际调用次数归一为微秒。多流要让结束事件依赖所有工作。应用响应时间另用主机单调时钟包围完整调用及必要同步。一次 API 调用内的多个 launch 不要算成多次业务调用。
 3. 同轮交替运行 A/B 和 B/A。用共同缓冲区控制地址影响，另测新分配以检查敏感性。保留原始轮次、异常值和重测，记录并发干扰及处理依据。对图重放、eager、独立内核和模型分开统计。
 4. 估算 GEMM 有效 FLOP 为 `2·Σ(m_g n_g k_g)`。用 `FLOP/(时间微秒×10⁶)` 得 TFLOP/s，逻辑字节除以微秒再除以 1000 得 GB/s。低精度算子需区分存储格式和计算精度。MFU 使用同设备、同精度且计数一致的有来源峰值。逻辑字节与计数器测得的显存流量分开报告。
@@ -35,10 +35,10 @@
 
 ```csv
 environment,case,scope,round,variant,correct,us
-gpuA-build1,bf16_nn_m128_n256_k64,eager,1,base,1,12
-gpuA-build1,bf16_nn_m128_n256_k64,eager,1,new,1,10
-gpuA-build1,bf16_nn_m128_n256_k64,eager,2,new,1,11
-gpuA-build1,bf16_nn_m128_n256_k64,eager,2,base,1,13
+HCU-A-build1,bf16_nn_m128_n256_k64,eager,1,base,1,12
+HCU-A-build1,bf16_nn_m128_n256_k64,eager,1,new,1,10
+HCU-A-build1,bf16_nn_m128_n256_k64,eager,2,new,1,11
+HCU-A-build1,bf16_nn_m128_n256_k64,eager,2,base,1,13
 ```
 
 ```bash

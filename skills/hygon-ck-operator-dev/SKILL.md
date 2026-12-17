@@ -1,6 +1,6 @@
 ---
 name: hygon-ck-operator-dev
-description: 在海光 GPU（Hygon DCU/HCU）上开发、移植、调试和优化 Composable Kernel 算子。适用于 CK Tile 组合、传统 CK Device Operator、MMAC 布局、GEMM 与融合算子、框架扩展、精度回归和性能派发。用户给出参考实现、模型输入或已有 CK 代码并要求落地时使用。纯 Triton 或通用 HIP 任务无需使用。
+description: 在海光 HCU 上开发、移植、调试和优化 Composable Kernel 算子。适用于 CK Tile 组合、传统 CK Device Operator、MMAC 布局、GEMM 与融合算子、框架扩展、精度回归和性能派发。用户给出参考实现、模型输入或已有 CK 代码并要求落地时使用。纯 Triton 或通用 HIP 任务无需使用。
 ---
 
 # 海光 CK 算子开发
@@ -19,7 +19,7 @@ description: 在海光 GPU（Hygon DCU/HCU）上开发、移植、调试和优�
 
 1. 从调用点、测试和现有构建脚本取得语义。写清每个具名输入输出的逻辑形状、物理形状、dtype、布局、元素步长、偏移、对齐、别名、累加类型、舍入点、量化尺度、流和工作区。补全用户没有明说但代码已确定的条件。
 2. 区分数学等价和框架可替换。保存一份真实调用和独立参考。若内核要求打包、转置、临时缓冲或重置状态，由实现负责，并把成本纳入公开接口计时。对未明确的语义给出假设，影响正确性的歧义先澄清。
-3. 记录实际 GPU 架构、DTK、编译器、CK 版本、构建选项与目标。没有目标机时仍可完成设计、源码、CPU 参考和命令，标出未编译、未上卡项。不要推测物理设备结果。
+3. 记录实际 HCU 架构、DTK、编译器、CK 版本、构建选项与目标。没有目标机时仍可完成设计、源码、CPU 参考和命令，标出未编译、未上卡项。不要推测物理设备结果。
 
 ## 实现与验证
 
@@ -36,7 +36,7 @@ description: 在海光 GPU（Hygon DCU/HCU）上开发、移植、调试和优�
 - [compare.py](scripts/compare.py) 核验成对计时 CSV，按用例给出 P50、P95 和加速比。
 - [mmac_layout.py](scripts/mmac_layout.py) 导出 Basic、LTS、LitLts 的坐标表，校验单个 wave 的原始槽转储。三个脚本均可在普通 CPU 上用 `python3 脚本路径 --self-test` 检查，无第三方 Python 依赖。
 - [PyTorch 扩展](assets/torch_rr/rr_gemm.cu) 接收行主序 FP16 矩阵，支持动态尺寸和尾块。配套 [构建脚本](assets/torch_rr/setup.py) 和 [设备测试](assets/torch_rr/test_rr.py) 需 HIP 版 PyTorch，运行方法见 [集成手册](references/integration.md)。
-- 所有开发说明和辅助材料随包提供。编译实际算子需要目标工程或匹配的 CK 开发环境、HIP 工具链与构建依赖。运行设备代码需要可用海光 GPU。性能分析工具按设备环境选用。
+- 所有开发说明和辅助材料随包提供。编译实际算子需要目标工程或匹配的 CK 开发环境、HIP 工具链与构建依赖。运行设备代码需要可用海光 HCU。性能分析工具按设备环境选用。
 
 ## 交付结论
 

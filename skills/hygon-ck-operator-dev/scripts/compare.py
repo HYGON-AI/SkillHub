@@ -56,9 +56,9 @@ def self_test():
     header = ",".join(FIELDS) + "\n"
     def parse(rows):
         return summarize(io.StringIO(header + rows))
-    base = "gpu,gemm,op,1,base,1,12\n"
-    new = "gpu,gemm,op,1,new,1,6\n"
-    extra = "gpu,gemm,op,2,new,1,4\ngpu,gemm,op,2,base,1,16\n"
+    base = "HCU,gemm,op,1,base,1,12\n"
+    new = "HCU,gemm,op,1,new,1,6\n"
+    extra = "HCU,gemm,op,2,new,1,4\nHCU,gemm,op,2,base,1,16\n"
     r = parse(base + new + extra + (base + new).replace(",op,", ",model,"))
     if len(r) != 2 or r[1][3:] != [2, 14, 5, 16, 6, 2.8, 3]:
         raise AssertionError(r)
@@ -66,7 +66,7 @@ def self_test():
                      for i in range(1, 21) for label in ("new", "base"))
     if parse(series)[0][6] != 19:
         raise AssertionError("nearest-rank P95")
-    for bad in ("", base, base+new+new, base+new.replace("gpu", "gpu2"),
+    for bad in ("", base, base+new+new, base+new.replace("HCU", "HCU2"),
                 base+new.replace(",op,", ",kernel,"), base+new.replace(",1,6", ",0,6"),
                 *(base + new.replace(",6\n", "," + x + "\n")
                   for x in ["NaN", "inf", "0", "-2", "x", "", "1,2"])):
