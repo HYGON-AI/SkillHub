@@ -26,3 +26,6 @@ skills:
   category: Operator Development
   depends_on:
   - hygon-hip-kernel-optimizer
+- path: skills/hygon-ck-operator-dev
+  catalog_dir: hygon-ck-operator-dev
+  category: Operator Development
