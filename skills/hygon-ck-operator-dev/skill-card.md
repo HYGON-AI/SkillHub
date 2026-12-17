@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-owner: longbisheng
+owner: Hygon CK Team
 source:
   repo: HYGON-AI/SkillHub
   path: skills/hygon-ck-operator-dev
@@ -50,7 +50,7 @@ python3 scripts/compare.py --self-test
 
 ## Owner
 
-`longbisheng`。问题反馈和改进建议请提交至 `HYGON-AI/SkillHub` 的 Issues 或 Pull Requests。
+Hygon CK Team 负责维护，联系人为 `longbisheng`。问题反馈和改进建议请提交至 `HYGON-AI/SkillHub` 的 Issues 或 Pull Requests。
 
 ## Source
 
@@ -58,4 +58,4 @@ python3 scripts/compare.py --self-test
 
 ## License
 
-Apache-2.0，详见 `HYGON-AI/SkillHub` 仓库根目录的 `LICENSE`。
+本技能的原创内容采用 Apache-2.0，详见 `HYGON-AI/SkillHub` 仓库根目录的 `LICENSE`。两个 GEMM 示例所参考的 CK 代码采用 MIT 许可，出处、版权声明和许可全文见 [NOTICE](NOTICE)。
