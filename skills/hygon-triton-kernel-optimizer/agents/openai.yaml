@@ -1,0 +1,7 @@
+interface:
+  display_name: "Hygon Triton Kernel Optimizer"
+  short_description: "Explicit-use-only optimizer for Hygon HCU Python/Triton kernels. Use this skill only when the user's"
+  default_prompt: "Use $hygon-triton-kernel-optimizer to describe a representative task."
+
+policy:
+  allow_implicit_invocation: true

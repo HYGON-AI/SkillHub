@@ -1,0 +1,639 @@
+{
+  "$schema_note": "Machine-readable HCU/HIP optimization method registry. Merge of cuda-optimized-skill hygon-hip-kernel-optimizer registry and bw1000-hygon-optimizer registry, restructured to follow triton skill conventions. Hygon tensorcore paths are HCU/MMOP/MMAC-specific; AMD MFMA guidance is analogy only unless dccobjdump confirms Hygon MMAC ISA. Source-backed HCU builtins are candidates only with exact signatures and target compilation.",
+  "$version": "2.0",
+  "methods": {
+    "compute.mmac_tensor_core": {
+      "axis": "compute",
+      "priority": 1,
+      "min_gfx": 0,
+      "name": "HCU MMOP / MMAC matrix core utilization",
+      "trigger_metric": "SQ_INSTS_MMOP",
+      "trigger_direction": "low_is_bad",
+      "required_features": [
+        "hcu_mmac"
+      ],
+      "reference_impl": "CK Tile HCU GEMM/conv/attention path, source-backed MMAC builtin with exact signature, or target-compiled inline asm; final proof is v_mmac/MMOP ISA",
+      "source_backed_impls": [
+        "__builtin_amdgcn_mmac_f32_16x16x8f32",
+        "__builtin_amdgcn_mmac_f32_16x16x8tf32",
+        "__builtin_amdgcn_mmac_f32_16x16x16f16",
+        "__builtin_amdgcn_mmac_i32_16x16x32i8",
+        "__builtin_hcu_mmac_f32_16x16x32_fp8_fp8_lit_lts(reg_a, reg_b, reg_c, false, false)",
+        "__builtin_hcu_mmac_f32_16x16x32_bf8_bf8_lit_lts(reg_a, reg_b, reg_c, false, false)"
+      ],
+      "typical_speedup": "2-10x for GEMM/attention/conv/MoE",
+      "no_fp4": true
+    },
+    "compute.mixed_precision_fp8_bf8": {
+      "axis": "compute",
+      "priority": 2,
+      "min_gfx": 0,
+      "name": "gfx938/gfx92a FP8/BF8/TF32 mixed precision",
+      "trigger_metric": "SQ_INSTS_VALU_F32",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "fp8_bf8",
+        "tf32",
+        "hcu_mmac"
+      ],
+      "reference_impl": "compiled CK Tile low-precision path or source-backed gfx938/gfx92a FP8/BF8 forms from paged_attention_938.cu when tolerance permits",
+      "source_backed_impls": [
+        "__builtin_hcu_cvt_f32_fp8(val, false, 0, lane)",
+        "__builtin_hcu_cvt_f32_bf8(val, false, 0, lane)",
+        "__builtin_hcu_cvt_pk_fp8_f32(v1, v2, val, high)",
+        "__builtin_hcu_cvt_pk_bf8_f32(v1, v2, val, high)"
+      ],
+      "typical_speedup": "2-4x when memory and matrix math benefit",
+      "no_fp4": true,
+      "arch_only": [
+        "gfx938",
+        "gfx92a"
+      ]
+    },
+    "compute.launch_config_wave64": {
+      "axis": "compute",
+      "priority": 3,
+      "min_gfx": 0,
+      "name": "Wave64 launch and tile geometry",
+      "trigger_metric": "SQ_WAVES",
+      "trigger_direction": "low_is_bad",
+      "required_features": [
+        "wave64"
+      ],
+      "reference_impl": "block sizes as multiples of 64; tune occupancy with LDS/VGPR pressure; __launch_bounds__",
+      "typical_speedup": "1.05-1.2x"
+    },
+    "compute.thread_coarsening": {
+      "axis": "compute",
+      "priority": 4,
+      "min_gfx": 0,
+      "name": "Thread coarsening / register tile",
+      "trigger_metric": "SQ_BUSY_CYCLES",
+      "trigger_direction": "low_is_bad",
+      "required_features": [],
+      "reference_impl": "per-thread multiple elements, register tiles, fixed-loop unroll, grid-stride loop",
+      "typical_speedup": "1.1-1.3x on simple kernels"
+    },
+    "compute.register_pressure_control": {
+      "axis": "compute",
+      "priority": 5,
+      "min_gfx": 0,
+      "name": "VGPR/SGPR pressure control",
+      "trigger_metric": "VGPR|SGPR|OCCUPANCY",
+      "trigger_direction": "manual",
+      "required_features": [],
+      "reference_impl": "scalarize local arrays, reduce live ranges, tune __launch_bounds__, avoid spills, move temps to LDS",
+      "typical_speedup": "1.1-1.3x when occupancy/spills are limiting"
+    },
+    "compute.fast_math_intrinsics": {
+      "axis": "compute",
+      "priority": 6,
+      "min_gfx": 0,
+      "name": "Fast math / intrinsic replacement",
+      "trigger_metric": "SFU|DIV|SQRT|TRANS",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "HIP fast math intrinsics or reciprocal/multiply transforms with explicit tolerance",
+      "typical_speedup": "1.5-3.5x for SFU-dominated kernels"
+    },
+    "compute.parallel_granularity_restructure": {
+      "axis": "compute",
+      "priority": 7,
+      "min_gfx": 0,
+      "name": "Block-per-sample-point parallel granularity restructure",
+      "trigger_metric": "atomic_transactions|membar_stall",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "map blockIdx to shared context dimensions; precompute shared state once per block; threads cooperatively process channels",
+      "typical_speedup": "2-5x on scatter-accumulate kernels"
+    },
+    "compute.block_per_output_serial_accum": {
+      "axis": "compute",
+      "priority": 8,
+      "min_gfx": 0,
+      "name": "Block-per-output serial accumulation",
+      "trigger_metric": "membar_stall|atomicAdd",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "block=(batch,anchor), thread=channel; serialize multi-dim loops inside each thread; single atomicAdd at end",
+      "typical_speedup": "2-10x on multi-dim reduction to few outputs"
+    },
+    "compute.inline_asm_builtin": {
+      "axis": "compute",
+      "priority": 9,
+      "min_gfx": 0,
+      "name": "Inline asm / low-level escape hatch",
+      "trigger_metric": "dccobjdump",
+      "trigger_direction": "manual",
+      "required_features": [],
+      "reference_impl": "small asm volatile or source-backed builtin only after higher-level paths fail and a minimal target compile probe passes",
+      "typical_speedup": "last-resort compiler workaround"
+    },
+    "memory.coalesced_access": {
+      "axis": "memory",
+      "priority": 1,
+      "min_gfx": 0,
+      "name": "Coalesced global memory access",
+      "trigger_metric": "TD_COALESCABLE_WAVEFRONT_sum",
+      "trigger_direction": "low_is_bad",
+      "required_features": [],
+      "reference_impl": "contiguous wavefront lanes; SoA or hot-dimension-contiguous layout; 128B alignment",
+      "typical_speedup": "4-8x on strided accesses"
+    },
+    "memory.vectorized_global_access": {
+      "axis": "memory",
+      "priority": 2,
+      "min_gfx": 0,
+      "name": "Vectorized global load/store",
+      "trigger_metric": "TCC_EA_RDREQ_sum",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "aligned float4/double2/int4 or packed global load/store operations; scalar tail for remainder",
+      "typical_speedup": "1.5-2x on bandwidth-bound streaming kernels"
+    },
+    "memory.aligned_layout_transform": {
+      "axis": "memory",
+      "priority": 3,
+      "min_gfx": 0,
+      "name": "Layout / stride transform for locality",
+      "trigger_metric": "TCC_EA_RDREQ_sum",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "AoS→SoA, NCHW→NHWC for conv, hot-dimension-contiguous layout, aligned strides",
+      "typical_speedup": "1.3-2x for layout-mismatched kernels"
+    },
+    "memory.lds_tiling": {
+      "axis": "memory",
+      "priority": 4,
+      "min_gfx": 0,
+      "name": "LDS tiling and data reuse",
+      "trigger_metric": "TCC_EA_RDREQ_sum",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "lds"
+      ],
+      "reference_impl": "global → LDS → register tiling; cooperative loads; 64KB per CU budget",
+      "typical_speedup": "2-5x on GEMM-like reuse"
+    },
+    "memory.global_to_lds_async": {
+      "axis": "memory",
+      "priority": 5,
+      "min_gfx": 0,
+      "name": "Direct global-to-LDS / async buffer load",
+      "trigger_metric": "VGPR|TCC_EA_RDREQ|dccobjdump",
+      "trigger_direction": "manual",
+      "required_features": [
+        "lds",
+        "global_to_lds"
+      ],
+      "reference_impl": "CK Tile TLS/MLS/WASP loader, or source-backed __builtin_amdgcn_raw_buffer_load_lds wrapper with address_space(3) LDS destination",
+      "source_backed_impls": [
+        "__builtin_amdgcn_raw_buffer_load_lds(rsrc, address_space(3) int* dst, size, voffset, soffset, imm, auxiliary)"
+      ],
+      "typical_speedup": "1.1-3x when VGPR staging overhead dominates"
+    },
+    "memory.matrix_load_mls": {
+      "axis": "memory",
+      "priority": 6,
+      "min_gfx": 0,
+      "name": "CK Tile MLS / tile staging",
+      "trigger_metric": "TCP_TCC_READ_REQ_LATENCY_sum",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "mls",
+        "matrix_load"
+      ],
+      "reference_impl": "target-compiled CK Tile/HCU MLS path or source-backed HCU matrix-load examples",
+      "source_backed_impls": [
+        "__builtin_hcu_matrix_load_32x16_b16(rscr, address_space(3) short* dst, offset, t, r, sw, flags)",
+        "__builtin_hcu_matrix_load_b8(addr, 128, 0, 1, 0, 0, 0, 0)",
+        "__builtin_hcu_ds_read_matrix_trans_format_u16(address_space(3) short* src, lds_offset, row, col, alt)"
+      ],
+      "typical_speedup": "1.2-3x on matrix-tile staging"
+    },
+    "memory.ds_read_matrix_layout": {
+      "axis": "memory",
+      "priority": 7,
+      "min_gfx": 0,
+      "name": "DS matrix-read layout contract",
+      "trigger_metric": "dccobjdump",
+      "trigger_direction": "manual",
+      "required_features": [
+        "ds_matrix_read",
+        "lds"
+      ],
+      "reference_impl": "compiled inline asm ds_read_m32x16_b16, ds_read_m32x16_b16_alt, ds_read_m32x32_b8; source-probe ds_read_m32x64_b4/ds_read_m32x8_b32 before use",
+      "typical_speedup": "required for robust HCU MMAC feed path"
+    },
+    "memory.lds_bank_conflict": {
+      "axis": "memory",
+      "priority": 8,
+      "min_gfx": 0,
+      "name": "LDS bank-conflict reduction / swizzle",
+      "trigger_metric": "SQ_LDS_BANK_CONFLICT",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "lds"
+      ],
+      "reference_impl": "pad LDS arrays (tile[N][32+1] for 32-bank HCU), XOR/Morton swizzle, matrix-read-aware layout",
+      "typical_speedup": "1.2-2x"
+    },
+    "memory.software_pipelining": {
+      "axis": "memory",
+      "priority": 9,
+      "min_gfx": 0,
+      "name": "Software pipelining / double buffering",
+      "trigger_metric": "STALL|WAIT|long_scoreboard",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "lds"
+      ],
+      "reference_impl": "double-buffer LDS tiles; prefetch next tile during compute; correct s_waitcnt placement",
+      "typical_speedup": "1.3-2x when load latency is exposed"
+    },
+    "memory.restrict_and_const": {
+      "axis": "memory",
+      "priority": 10,
+      "min_gfx": 0,
+      "name": "__restrict__ and const pointer annotations",
+      "trigger_metric": "manual",
+      "trigger_direction": "manual",
+      "required_features": [],
+      "reference_impl": "__restrict__ on all pointer params; const __restrict__ for read-only; enables compiler read-only cache routing",
+      "typical_speedup": "1.01-1.05x enabling other optimizations"
+    },
+    "memory.epilogue_fusion": {
+      "axis": "memory",
+      "priority": 11,
+      "min_gfx": 0,
+      "name": "Epilogue / post-op fusion",
+      "trigger_metric": "KERNEL_LAUNCH|TCC_EA_WRREQ",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "fuse bias/add/activation/quant/cast/store transform into epilogue",
+      "typical_speedup": "1.3-2x or more when removing a full memory pass"
+    },
+    "memory.ck_tile_named_pipeline": {
+      "axis": "memory",
+      "priority": 12,
+      "min_gfx": 0,
+      "name": "CK Tile named pipeline selection",
+      "trigger_metric": "pipeline",
+      "trigger_direction": "manual",
+      "required_features": [
+        "ck_tile"
+      ],
+      "reference_impl": "TLS, MLS, WASP, cshuffle, wavelet, persistent, split-k, preshuffle, dsreadm",
+      "typical_speedup": "operator-dependent"
+    },
+    "latency.wavefront_shuffle_reduction": {
+      "axis": "latency",
+      "priority": 1,
+      "min_gfx": 0,
+      "name": "Wavefront shuffle reduction (replaces LDS reduction)",
+      "trigger_metric": "BARRIER|S_BARRIER|LDS_REDUCTION",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "wave64"
+      ],
+      "reference_impl": "6-step __shfl_down (32,16,8,4,2,1); zero LDS for intra-wavefront reduction",
+      "typical_speedup": "1.2-1.3x"
+    },
+    "latency.block_reduction": {
+      "axis": "latency",
+      "priority": 2,
+      "min_gfx": 0,
+      "name": "Block-level two-stage reduction",
+      "trigger_metric": "atomicAdd|membar_stall",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "wave64",
+        "lds"
+      ],
+      "reference_impl": "wavefront shuffle first level; shared[wid] for cross-wavefront communication; final wavefront reduces",
+      "typical_speedup": "1.5-3x vs atomicAdd"
+    },
+    "latency.sub_warp_shuffle": {
+      "axis": "latency",
+      "priority": 3,
+      "min_gfx": 0,
+      "name": "Sub-wavefront group shuffle reduction",
+      "trigger_metric": "BARRIER|LDS_REDUCTION",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "wave64"
+      ],
+      "reference_impl": "group_size ≤ 64, power-of-2; intra-group __shfl_down; zero __syncthreads, zero LDS",
+      "typical_speedup": "1.3-2x"
+    },
+    "latency.waitcnt_pipeline": {
+      "axis": "latency",
+      "priority": 4,
+      "min_gfx": 0,
+      "name": "Waitcnt-aware software pipeline",
+      "trigger_metric": "STALL|WAIT|LATENCY",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "overlap global/LDS loads with compute; s_waitcnt vmcnt/lgkmcnt near consumers",
+      "typical_speedup": "1.2-2.5x"
+    },
+    "latency.reduce_barrier": {
+      "axis": "latency",
+      "priority": 5,
+      "min_gfx": 0,
+      "name": "Reduce barriers and sync scope",
+      "trigger_metric": "BARRIER|S_BARRIER",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "remove unnecessary __syncthreads; use wave-level patterns when legal",
+      "typical_speedup": "1.1-1.5x"
+    },
+    "latency.ilp_unroll": {
+      "axis": "latency",
+      "priority": 6,
+      "min_gfx": 0,
+      "name": "ILP, loop unrolling, and schedule fill",
+      "trigger_metric": "STALL|ISSUE|LOOP|short_scoreboard",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "#pragma/manual unroll, interleave independent arithmetic and address work, 4-wide accumulator pattern",
+      "typical_speedup": "1.1-1.3x"
+    },
+    "latency.mfma_pipeline_overlap": {
+      "axis": "latency",
+      "priority": 7,
+      "min_gfx": 0,
+      "name": "MMAC pipeline overlap with global loads",
+      "trigger_metric": "SQ_INSTS_MMOP|global_load_latency",
+      "trigger_direction": "manual",
+      "required_features": [
+        "hcu_mmac"
+      ],
+      "reference_impl": "issue global load for next tile immediately after MMAC; MMAC 8-cycle non-pipelined latency hides load latency",
+      "typical_speedup": "1.2-2x on GEMM/conv kernels"
+    },
+    "latency.co_issue_mmac_valu": {
+      "axis": "latency",
+      "priority": 8,
+      "min_gfx": 0,
+      "name": "gfx92a MMAC/VALU co-issue via VGPR grouping",
+      "trigger_metric": "SQ_INSTS_MMOP|SQ_INSTS_VALU|VGPR|OCCUPANCY",
+      "trigger_direction": "manual",
+      "required_features": [
+        "co_issue",
+        "hcu_mmac"
+      ],
+      "reference_impl": "gfx92a only: split resident waves across VGPR groups with hipcc -mllvm -co-issue-vgpr-size=<Size> or __attribute__(((hcu_co_issue_vgpr_size(Size))))) on the kernel; require at least 2 waves/SIMD and VGPR_used < Size",
+      "typical_speedup": "1.05-1.3x when independent VALU work can hide under MMAC latency",
+      "arch_only": [
+        "gfx92a"
+      ]
+    },
+    "latency.persistent_scheduler": {
+      "axis": "latency",
+      "priority": 9,
+      "min_gfx": 0,
+      "name": "Persistent or work-queue scheduler",
+      "trigger_metric": "SQ_WAVES",
+      "trigger_direction": "low_is_bad",
+      "required_features": [],
+      "reference_impl": "CK Tile persistent/grouped GEMM or custom work-queue loop",
+      "typical_speedup": "1.2-1.5x on tail/wave quantization"
+    },
+    "latency.split_k_streamk": {
+      "axis": "latency",
+      "priority": 10,
+      "min_gfx": 0,
+      "name": "Split-K / Stream-K parallelism",
+      "trigger_metric": "SQ_WAVES|CU_ACTIVITY",
+      "trigger_direction": "low_is_bad",
+      "required_features": [],
+      "reference_impl": "split K into partial sums, tune combine/reduction, stream-K for skinny/irregular shapes",
+      "typical_speedup": "operator-dependent; high for skinny GEMM/decode"
+    },
+    "latency.branch_divergence_elimination": {
+      "axis": "latency",
+      "priority": 11,
+      "min_gfx": 0,
+      "name": "Branch divergence elimination",
+      "trigger_metric": "DIVERGENCE|EXEC_EFFICIENCY",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "v_cndmask_b32 conditional select; mask multiplication; sort threads by code path",
+      "typical_speedup": "1.1-1.5x on divergent kernels"
+    },
+    "latency.sqtt_stall_triage": {
+      "axis": "latency",
+      "priority": 12,
+      "min_gfx": 0,
+      "name": "SQTT stall triage",
+      "trigger_metric": "hipprof --sqtt",
+      "trigger_direction": "manual",
+      "required_features": [
+        "sqtt"
+      ],
+      "reference_impl": "hipprof --sqtt --sqtt-type stat_stall/stat_valu; analyze_sqtt.py",
+      "typical_speedup": "diagnostic, not a source edit by itself"
+    },
+    "latency.invariant_hoisting": {
+      "axis": "latency",
+      "priority": 13,
+      "min_gfx": 0,
+      "name": "Block-invariant computation hoisting",
+      "trigger_metric": "SQ_INSTS_VALU|address_arithmetic",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "move blockIdx-only computations (coordinate decode, boundary checks, bilinear weights) outside the threadIdx loop; add block-level early-exit guard",
+      "typical_speedup": "1.1-1.3x; larger gain when num_embeds is large or invalid-position rate is high"
+    },
+    "latency.early_exit_hoisting": {
+      "axis": "latency",
+      "priority": 14,
+      "min_gfx": 0,
+      "name": "Multi-level loop early-exit hoisting",
+      "trigger_metric": "SQ_INSTS_VMEM|loop_overhead",
+      "trigger_direction": "high_is_bad",
+      "required_features": [],
+      "reference_impl": "identify the outermost loop dimension that a validity check is invariant over; hoist check to that level; skip entire inner dimension on invalid",
+      "typical_speedup": "proportional to invalid-position fraction × skipped inner loop count"
+    },
+    "latency.grouped_local_reduction": {
+      "axis": "latency",
+      "priority": 15,
+      "min_gfx": 0,
+      "name": "Per-group local array reduction",
+      "trigger_metric": "BARRIER|S_BARRIER|LDS_REDUCTION",
+      "trigger_direction": "high_is_bad",
+      "required_features": [
+        "wave64"
+      ],
+      "reference_impl": "group_size > 64: per-group register accumulator array + single blockReduceSum per group; group_size ≤ 64 power-of-2: sub-wavefront __shfl_down with log2(group_size) steps, zero __syncthreads",
+      "typical_speedup": "1.3-2x vs num_groups separate blockReduceSum calls"
+    }
+  },
+  "coupled_methods": [
+    {
+      "ids": [
+        "compute.mmac_tensor_core",
+        "memory.ds_read_matrix_layout"
+      ],
+      "note": "HCU MMAC correctness depends on the matrix-read/LDS layout contract."
+    },
+    {
+      "ids": [
+        "compute.mmac_tensor_core",
+        "memory.matrix_load_mls"
+      ],
+      "note": "Matrix-load staging may be part of the same HCU MMAC feed-path change."
+    },
+    {
+      "ids": [
+        "compute.mmac_tensor_core",
+        "memory.ck_tile_named_pipeline"
+      ],
+      "note": "CK Tile HCU paths may already implement MMAC; avoid double-counting."
+    },
+    {
+      "ids": [
+        "memory.matrix_load_mls",
+        "latency.waitcnt_pipeline"
+      ],
+      "note": "MLS must be paired with correct s_waitcnt/lgkmcnt scheduling."
+    },
+    {
+      "ids": [
+        "memory.software_pipelining",
+        "memory.global_to_lds_async"
+      ],
+      "note": "async is the mechanism; pipelining is the schedule — complementary."
+    },
+    {
+      "ids": [
+        "memory.lds_tiling",
+        "memory.lds_bank_conflict"
+      ],
+      "note": "Bank-conflict work refines LDS tiling; select both only when analysis separates deltas."
+    },
+    {
+      "ids": [
+        "latency.wavefront_shuffle_reduction",
+        "latency.block_reduction"
+      ],
+      "note": "Mutually exclusive: use pure shuffle for blockDim ≤ 64, two-stage otherwise."
+    },
+    {
+      "ids": [
+        "latency.block_reduction",
+        "latency.sub_warp_shuffle"
+      ],
+      "note": "sub_warp preferred when group_size ≤ 64 (power-of-2)."
+    },
+    {
+      "ids": [
+        "compute.parallel_granularity_restructure",
+        "compute.block_per_output_serial_accum"
+      ],
+      "note": "Mutually exclusive mapping strategies; choose based on output dim ≤ 1024."
+    },
+    {
+      "ids": [
+        "latency.persistent_scheduler",
+        "latency.split_k_streamk"
+      ],
+      "note": "Both address underfilled grids; choose based on whether work is irregular or K-parallel."
+    },
+    {
+      "ids": [
+        "latency.invariant_hoisting",
+        "latency.early_exit_hoisting"
+      ],
+      "note": "Complementary: hoisting moves invariant work out; early-exit skips entire inner loops — apply both in the same pass."
+    },
+    {
+      "ids": [
+        "latency.grouped_local_reduction",
+        "latency.sub_warp_shuffle"
+      ],
+      "note": "sub_warp_shuffle is the preferred grouped_local_reduction implementation when group_size ≤ 64 and power-of-2."
+    },
+    {
+      "ids": [
+        "latency.invariant_hoisting",
+        "compute.parallel_granularity_restructure"
+      ],
+      "note": "Invariant hoisting is a micro-optimization within a block; granularity restructure changes the block mapping — apply restructure first."
+    },
+    {
+      "ids": [
+        "latency.co_issue_mmac_valu",
+        "compute.register_pressure_control"
+      ],
+      "note": "gfx92a co-issue depends on VGPR group sizing and occupancy; register pressure control may be needed first."
+    }
+  ],
+  "skip_reason_codes": [
+    "already_selected",
+    "arch_incompatible",
+    "feature_unavailable",
+    "skip_condition",
+    "no_trigger"
+  ],
+  "arch_feature_map": {
+    "gfx936": [
+      "wave64",
+      "hcu_mmac",
+      "lds",
+      "mls",
+      "matrix_load",
+      "ds_matrix_read",
+      "global_to_lds",
+      "ds_permute",
+      "ck_tile",
+      "sqtt",
+      "cache_modifiers",
+      "tf32",
+      "int4"
+    ],
+    "gfx938": [
+      "wave64",
+      "hcu_mmac",
+      "lds",
+      "mls",
+      "matrix_load",
+      "ds_matrix_read",
+      "global_to_lds",
+      "ds_permute",
+      "ck_tile",
+      "sqtt",
+      "cache_modifiers",
+      "tf32",
+      "fp8_bf8",
+      "int4"
+    ],
+    "gfx92a": [
+      "wave64",
+      "hcu_mmac",
+      "lds",
+      "mls",
+      "matrix_load",
+      "ds_matrix_read",
+      "global_to_lds",
+      "ds_permute",
+      "ck_tile",
+      "sqtt",
+      "cache_modifiers",
+      "tf32",
+      "fp8_bf8",
+      "int4",
+      "co_issue"
+    ]
+  },
+  "unsupported_assumptions": [
+    "Do not assume AMD MFMA mnemonic names are sufficient Hygon tensorcore evidence.",
+    "Do not add FP4 hardware methods for current Hygon HCU targets.",
+    "Do not use CUDA warp32 reduction patterns without wave64 review.",
+    "Do not trust __has_builtin alone for HCU builtin support; compile a source-backed minimal call.",
+    "Do not invent HCU builtin signatures from AMD names or spreadsheet rows.",
+    "Do not use gfx92a co-issue flags or hcu_co_issue_vgpr_size on gfx936/gfx938; co-issue requires at least 2 waves/SIMD and VGPR_used < selected group size."
+  ]
+}

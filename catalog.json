@@ -15,6 +15,72 @@
       "catalog_path": "skills/hygon-ck-operator-dev"
     },
     {
+      "name": "hygon-hip-baseline-generator",
+      "description": "Generate a Hygon HCU HIP/C++ baseline kernel and correctness harness from a Torch, Triton, TileLang, Python, or CUDA/C++ reference plus shape JSON. Handles CUDA-to-HIP/HCU conversion with evidence-backed porting. Use when no benchmark-compatible HIP kernel exists yet — hand the validated baseline to hygon-hip-kernel-optimizer.",
+      "category": "Operator Development",
+      "product": "SkillHub",
+      "source": {
+        "repo": "HYGON-AI/SkillHub",
+        "ref": "main",
+        "path": "skills/hygon-hip-baseline-generator"
+      },
+      "catalog_path": "skills/hygon-hip-baseline-generator",
+      "depends_on": [
+        "hygon-hip-kernel-optimizer"
+      ]
+    },
+    {
+      "name": "hygon-hip-kernel-optimizer",
+      "description": "Iteratively optimize Hygon HCU HIP/C++ and CK Tile kernels through roofline-guided branch-and-select tuning with hipprof PMC/SQTT profiling, fixed-baseline benchmarking, dccobjdump ISA verification, ablation attribution, local KB evidence, and gfx936/gfx938/gfx92a-aware optimization references. Use when the user asks to optimize a HIP kernel, speed up a Hygon HCU C++ operator, improve a CK Tile kernel, profile a .hip/.cu file, or run iterative kernel tuning with hipprof evidence.",
+      "category": "Operator Development",
+      "product": "SkillHub",
+      "source": {
+        "repo": "HYGON-AI/SkillHub",
+        "ref": "main",
+        "path": "skills/hygon-hip-kernel-optimizer"
+      },
+      "catalog_path": "skills/hygon-hip-kernel-optimizer"
+    },
+    {
+      "name": "hygon-tilelang-kernel-optimizer",
+      "description": "Optimize TileLang kernels on Hygon gfx936 and gfx938 using correctness-first baselines, profiling, roofline analysis, targeted branches, ISA verification and ablation. Covers tile-level and thread-level TileLang, async Global-to-LDS copies, gfx938 MatrixLoad, warp specialization with s_barrier, and inline HIP C.",
+      "category": "Operator Development",
+      "product": "SkillHub",
+      "source": {
+        "repo": "HYGON-AI/SkillHub",
+        "ref": "main",
+        "path": "skills/hygon-tilelang-kernel-optimizer"
+      },
+      "catalog_path": "skills/hygon-tilelang-kernel-optimizer"
+    },
+    {
+      "name": "hygon-triton-baseline-generator",
+      "description": "Explicit-use-only generator for correctness-first Hygon HCU Python/Triton baseline cases and manifests. Use this skill only when the user's current message explicitly names `hygon-triton-baseline-generator` or `$hygon-triton-baseline-generator`. Do not infer or automatically trigger it from requests involving Triton kernels, Hygon HCU, baseline generation, references, shape hints, benchmarking, profiling, autotuning, performance analysis, or kernel optimization.",
+      "category": "Operator Development",
+      "product": "SkillHub",
+      "source": {
+        "repo": "HYGON-AI/SkillHub",
+        "ref": "main",
+        "path": "skills/hygon-triton-baseline-generator"
+      },
+      "catalog_path": "skills/hygon-triton-baseline-generator",
+      "depends_on": [
+        "hygon-triton-kernel-optimizer"
+      ]
+    },
+    {
+      "name": "hygon-triton-kernel-optimizer",
+      "description": "Explicit-use-only optimizer for Hygon HCU Python/Triton kernels. Use this skill only when the user's current message explicitly names `hygon-triton-kernel-optimizer` or `$hygon-triton-kernel-optimizer`. Do not infer or automatically trigger it from requests involving Triton kernels, Hygon HCU, config selection, benchmarking, profiling, autotuning, roofline analysis, performance analysis, or kernel optimization.",
+      "category": "Operator Development",
+      "product": "SkillHub",
+      "source": {
+        "repo": "HYGON-AI/SkillHub",
+        "ref": "main",
+        "path": "skills/hygon-triton-kernel-optimizer"
+      },
+      "catalog_path": "skills/hygon-triton-kernel-optimizer"
+    },
+    {
       "name": "skillhub-contributor",
       "description": "Create, review, and onboard portable Agent Skills into HYGON-AI SkillHub. Use when adding a new SKILL.md to the catalog, registering a local or remote component in components.d, preparing a SkillHub contribution, or diagnosing catalog validation and synchronization failures.",
       "category": "Developer Tools",

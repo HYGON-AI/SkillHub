@@ -13,3 +13,22 @@ skills:
 - path: skills/hygon-ck-operator-dev
   catalog_dir: hygon-ck-operator-dev
   category: Operator Development
+- path: skills/hygon-hip-kernel-optimizer
+  catalog_dir: hygon-hip-kernel-optimizer
+  category: Operator Development
+- path: skills/hygon-triton-kernel-optimizer
+  catalog_dir: hygon-triton-kernel-optimizer
+  category: Operator Development
+- path: skills/hygon-tilelang-kernel-optimizer
+  catalog_dir: hygon-tilelang-kernel-optimizer
+  category: Operator Development
+- path: skills/hygon-hip-baseline-generator
+  catalog_dir: hygon-hip-baseline-generator
+  category: Operator Development
+  depends_on:
+  - hygon-hip-kernel-optimizer
+- path: skills/hygon-triton-baseline-generator
+  catalog_dir: hygon-triton-baseline-generator
+  category: Operator Development
+  depends_on:
+  - hygon-triton-kernel-optimizer

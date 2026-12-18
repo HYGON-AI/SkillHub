@@ -1,0 +1,7 @@
+interface:
+  display_name: "Hygon Triton Baseline Generator"
+  short_description: "Explicit-use-only generator for correctness-first Hygon HCU Python/Triton baseline cases and manifes"
+  default_prompt: "Use $hygon-triton-baseline-generator to describe a representative task."
+
+policy:
+  allow_implicit_invocation: true

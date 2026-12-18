@@ -1,0 +1,7 @@
+interface:
+  display_name: "Hygon Tilelang Kernel Optimizer"
+  short_description: "Optimize TileLang kernels on Hygon gfx936 and gfx938 using correctness-first baselines, profiling, r"
+  default_prompt: "Use $hygon-tilelang-kernel-optimizer to describe a representative task."
+
+policy:
+  allow_implicit_invocation: true
