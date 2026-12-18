@@ -13,11 +13,7 @@
       "title": "Operator Development",
       "description": "HYGON-AI skills for operator development workflows.",
       "skills": [
-        "cuda-kernel-optimizer",
-        "hygon-ck-operator-dev",
-        "hygon-hip-baseline-generator",
-        "hygon-hip-kernel-optimizer",
-        "hygon-triton-kernel-optimizer"
+        "hygon-ck-operator-dev"
       ]
     },
     {

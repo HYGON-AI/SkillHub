@@ -22,7 +22,7 @@ lifecycle: published
 | 排查精度问题 | 第一个 N 方向分块结果正确，第二个分块出现错位。请从 MMAC 累加器的元素坐标查到写回地址，定位首次出错的位置。 |
 | 接入框架并调优 | 为 Grouped GEMM 增加小矩阵实例。用相同输入验证 PyTorch 默认调用能否选中新实例，检查其他尺寸的回退路径，并比较 P50 和 P95 延迟。 |
 
-针对通用 HIP 内核或纯 Triton 实现的调优，可分别使用 `hygon-hip-kernel-optimizer` 或 `hygon-triton-kernel-optimizer`。本技能可独立使用。
+本技能可独立使用，适用于 CK 算子开发。通用 HIP 内核或纯 Triton 实现的调优不在本技能范围内。
 
 ## Quick start
 
