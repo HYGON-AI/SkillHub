@@ -135,6 +135,9 @@ here. Generated skill synchronization updates may be grouped by release.
 
 ### Removed
 
+- Removed `cuda-kernel-optimizer`, `hygon-hip-baseline-generator`,
+  `hygon-hip-kernel-optimizer` and `hygon-triton-kernel-optimizer` from the
+  published catalog. Existing installations are unaffected.
 - Removed `audit-hygon-open-source` and `audit-hygon-quality-security` from the
   published catalog because their content did not meet the repository's quality
   and security requirements.
