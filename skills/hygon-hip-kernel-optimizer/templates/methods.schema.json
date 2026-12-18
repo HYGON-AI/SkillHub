@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "methods.json",
+  "description": "Produced by the agent each iteration. Method count equals sum of axis budgets from roofline.json (typically 3, range 1-6). Consumed by scripts/validate_methods.py and scripts/state.py update.",
+  "type": "object",
+  "required": ["iter", "methods"],
+  "properties": {
+    "iter": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "methods": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "axis", "priority", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable identifier from references/method_registry.json, e.g. 'compute.mmac_v_mmac' or 'memory.lds_bank_conflict_padding'"
+          },
+          "name": {
+            "type": "string",
+            "description": "Short human-friendly label"
+          },
+          "axis": {
+            "type": "string",
+            "enum": ["compute", "memory", "latency"]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Priority level from the catalog (P1=1, P2=2, ...). Lower is higher priority."
+          },
+          "skipped_higher": {
+            "type": "array",
+            "description": "List of higher-priority methods on the same axis that were not selected, with reasons. Required by validate_methods.py.",
+            "items": {
+              "type": "object",
+              "required": ["id", "priority", "reason"],
+              "properties": {
+                "id": { "type": "string" },
+                "priority": { "type": "integer" },
+                "reason": {
+                  "type": "string",
+                  "description": "One of: 'already_selected' | 'arch_incompatible' | 'feature_unavailable' | 'skip_condition' | 'no_trigger'"
+                }
+              }
+            }
+          },
+          "description": {
+            "type": "string",
+            "description": "One-paragraph concrete description of what changed from best_file. Must reference HCU-specific details where applicable (e.g. wave64 reduction, 32-bank LDS, MMAC tile shape)."
+          },
+          "hcu_evidence": {
+            "type": "array",
+            "description": "hipprof PMC counter or SQTT evidence that triggered this method selection.",
+            "items": {
+              "type": "object",
+              "required": ["metric", "value"],
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "description": "hipprof PMC metric name, e.g. 'SQ_WAVES', 'TCC_READ_REQ', 'SQ_INSTS_MMOP'"
+                },
+                "value": { "type": "number" },
+                "unit": { "type": "string" }
+              }
+            }
+          },
+          "trigger_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Continuous trigger strength (0-1) for same-axis multi-method ranking. Required when axis budget >= 2."
+          },
+          "expected_metric_shift": {
+            "type": "string",
+            "description": "What hipprof PMC / SQTT / dccobjdump ISA changes we expect to observe on the new kernel after applying this method."
+          },
+          "isa_patterns_claimed": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional: list the ISA instruction patterns (regexes from hcu_isa_signatures.json) you expect to appear in dccobjdump output. Used for human cross-check."
+          }
+        }
+      }
+    }
+  }
+}

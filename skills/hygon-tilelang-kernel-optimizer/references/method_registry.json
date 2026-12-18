@@ -1,0 +1,130 @@
+{
+  "methods": [
+    {
+      "id": "tilelang.semantic_reuse",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "algorithm",
+      "when": "Invariant loads, materialization, duplicated reduction or redundant indexing",
+      "evidence": "Equivalent formula, correctness across changed paths, fewer operations or memory transactions, measured speedup"
+    },
+    {
+      "id": "tilelang.coalesced_vector_copy",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "memory",
+      "when": "Low memory efficiency, scalar memory instructions, poor lane contiguity",
+      "evidence": "Source/TIR index mapping, valid alignment and tails, actual vector width and transactions in ISA/profile"
+    },
+    {
+      "id": "tilelang.lds_layout",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "memory",
+      "when": "LDS bank conflict, inefficient DS width, layout conversion or padding overhead",
+      "evidence": "Actual selected LDS strategy and physical layout, bank mapping, reader/writer equivalence, DS instructions and measured counters"
+    },
+    {
+      "id": "tilelang.async_copy",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "latency",
+      "when": "Global→LDS on the critical path with compatible layout",
+      "evidence": "Async ISA path, wave-contiguous physical LDS destinations, selected GEMM LDS strategy, groups and waits, buffer lifetime and correctness, overlap or timing delta"
+    },
+    {
+      "id": "tilelang.mls_ds_read",
+      "arches": ["gfx938"],
+      "axis": "memory",
+      "when": "B8/B16 compatible matrix tiles using native MLS packing",
+      "evidence": "Matching source/consumer layout, bounds and atom/alt, matrix_load and matching DS/MMAC ISA, measured benefit"
+    },
+    {
+      "id": "tilelang.wasp_s_barrier",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "latency",
+      "when": "Memory, LDS reads or epilogue can overlap MMAC across wave groups",
+      "evidence": "Per-role phase table, waits and matching s_barrier, no slot reuse race, short/odd/tail tests, profiler and timing"
+    },
+    {
+      "id": "tilelang.staggered_consumers",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "latency",
+      "when": "Compute-intensive tiled kernels with high arithmetic intensity and two groups that can stagger LDS reads and MMAC, including alternating producer/consumer roles or dedicated consumers",
+      "evidence": "Opposite LDS read/MMAC order, correct full-CTA or subgroup lowering and fragment ownership, distinct current/next fragments, full-workgroup handoff, controlled residency without extra competing waves, same-SIMD MMAC/VALU service-time estimate, matched-config lockstep ablation, LDS stall/MMAC utilization and latency measurements"
+    },
+    {
+      "id": "tilelang.register_prefetch",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "latency",
+      "when": "LDS-to-register reads stall compute and VGPR budget permits prefetch",
+      "evidence": "Prefetched fragment lifetime, LGKM waits, VGPR/spills, timeline or timing"
+    },
+    {
+      "id": "tilelang.translation_warmup",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "latency",
+      "when": "First access to operand pages or new working sets is limited by address translation latency",
+      "evidence": "In-bounds page probes in actual ISA, translation/startup latency evidence if available, fixed-config warmup on/off end-to-end comparison"
+    },
+    {
+      "id": "tilelang.lds_overlay",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "resource",
+      "when": "Non-overlapping LDS live ranges exceed resource budget if separately allocated",
+      "evidence": "Liveness proof, release barrier, physical allocation size, correctness and occupancy change"
+    },
+    {
+      "id": "tilelang.mmac_partition",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "compute",
+      "when": "Suboptimal MMAC warp partition, k_pack, accumulator live range or utilization",
+      "evidence": "Legal dtype/tile/packing and fragment layout, MMAC ISA, resource and utilization/timing delta"
+    },
+    {
+      "id": "tilelang.block_swizzle",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "memory",
+      "when": "Large GEMM with many output tiles and potential L2 reuse of A or B across CTAs",
+      "evidence": "Fixed-config disabled/enabled comparison of panel size and traversal direction, complete grid coverage, L2 hit rate, HBM traffic and end-to-end latency"
+    },
+    {
+      "id": "tilelang.persistent_swizzle",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "memory",
+      "when": "Poor L2 reuse, launch overhead or unbalanced CTA rounds",
+      "evidence": "Bijective tile coverage including tails, CU-based grid, L2/occupancy/latency delta"
+    },
+    {
+      "id": "tilelang.splitk_streamk",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "parallelism",
+      "when": "Low CU slot utilization or sparse tail rounds with enough reduction work to partition",
+      "evidence": "Correct partition/reduction and reset, CU slot fill and tail improvement, end-to-end timing including reduction, resource/occupancy delta"
+    },
+    {
+      "id": "tilelang.thread_level_vector",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "memory",
+      "when": "Tile layout prevents fine-grained coalescing, packing or efficient epilogue",
+      "evidence": "Lane ownership, alignment and tail proof, actual vector ISA and measured result"
+    },
+    {
+      "id": "tilelang.inline_hipc",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "codegen",
+      "when": "A small compiler-unavailable or inefficient device primitive is on the measured critical path",
+      "evidence": "Per-target builtin legality, pointer and layout contract, generated source and actual ISA, equivalent fallback/tests"
+    },
+    {
+      "id": "tilelang.packed_valu",
+      "arches": ["gfx936", "gfx938"],
+      "axis": "compute",
+      "when": "Independent register pairs are lowered to scalar VALU operations or unnecessary conversion/packing in a hot epilogue",
+      "evidence": "Per-target compile/disassembly probe, expected packed mnemonic in the optimized kernel, numerical tests including lane order and precision, reduced instruction cost and measured latency"
+    },
+    {
+      "id": "tilelang.fp8_mmac",
+      "arches": ["gfx938"],
+      "axis": "compute",
+      "when": "The operator already supports FP8 operands or a precision contract explicitly permits them",
+      "evidence": "Correct dtype/scale format, verified FP8 MMAC path, precision tests, timing/resource evidence"
+    }
+  ]
+}

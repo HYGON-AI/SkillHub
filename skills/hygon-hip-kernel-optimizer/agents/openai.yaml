@@ -1,0 +1,7 @@
+interface:
+  display_name: "Hygon Hip Kernel Optimizer"
+  short_description: "Iteratively optimize Hygon HCU HIP/C++ and CK Tile kernels through roofline-guided branch-and-select"
+  default_prompt: "Use $hygon-hip-kernel-optimizer to describe a representative task."
+
+policy:
+  allow_implicit_invocation: true

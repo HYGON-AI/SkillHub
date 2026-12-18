@@ -107,7 +107,7 @@ not contain nested `SKILL.md` files or depend on undeclared sibling skills. See 
 
 | Product | Description | Skills |
 |---|---|---|
-| **SkillHub** | Publicly approved HYGON-AI Agent Skills. | [`hygon-ck-operator-dev`](skills/hygon-ck-operator-dev), [`skillhub-contributor`](skills/skillhub-contributor), [`torch-trace-operator-profiler`](skills/torch-trace-operator-profiler) |
+| **SkillHub** | Publicly approved HYGON-AI Agent Skills. | [`hygon-ck-operator-dev`](skills/hygon-ck-operator-dev), [`hygon-hip-baseline-generator`](skills/hygon-hip-baseline-generator), [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer), [`hygon-tilelang-kernel-optimizer`](skills/hygon-tilelang-kernel-optimizer), [`hygon-triton-baseline-generator`](skills/hygon-triton-baseline-generator), [`hygon-triton-kernel-optimizer`](skills/hygon-triton-kernel-optimizer), [`skillhub-contributor`](skills/skillhub-contributor), [`torch-trace-operator-profiler`](skills/torch-trace-operator-profiler) |
 
 <!-- catalog:end -->
 
@@ -115,7 +115,7 @@ not contain nested `SKILL.md` files or depend on undeclared sibling skills. See 
 
 <!-- categories:start -->
 
-3 skills across 3 categories.
+8 skills across 3 categories.
 
 ### Developer Tools
 
@@ -128,6 +128,11 @@ not contain nested `SKILL.md` files or depend on undeclared sibling skills. See 
 | Skill | Product | Description |
 |---|---|---|
 | [`hygon-ck-operator-dev`](skills/hygon-ck-operator-dev) | SkillHub | 在海光 HCU 上开发、移植、调试和优化 Composable Kernel 算子。适用于 CK Tile 组合、传统 CK Device Operator、MMAC 布局、GEMM 与融合算子、框架扩展、精度回归和性能派发。用户给出参考实现、模型输入或已有 CK 代码并要求落地时使用。纯 Triton 或通用 HIP 任务无需使用。 |
+| [`hygon-hip-baseline-generator`](skills/hygon-hip-baseline-generator) | SkillHub | Generate a Hygon HCU HIP/C++ baseline kernel and correctness harness from a Torch, Triton, TileLang, Python, or CUDA/C++ reference plus shape JSON. Handles CUDA-to-HIP/HCU conversion with evidence-backed porting. Use when no benchmark-compatible HIP kernel exists yet — hand the validated baseline to hygon-hip-kernel-optimizer. Install alongside [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer). |
+| [`hygon-hip-kernel-optimizer`](skills/hygon-hip-kernel-optimizer) | SkillHub | Iteratively optimize Hygon HCU HIP/C++ and CK Tile kernels through roofline-guided branch-and-select tuning with hipprof PMC/SQTT profiling, fixed-baseline benchmarking, dccobjdump ISA verification, ablation attribution, local KB evidence, and gfx936/gfx938/gfx92a-aware optimization references. Use when the user asks to optimize a HIP kernel, speed up a Hygon HCU C++ operator, improve a CK Tile kernel, profile a .hip/.cu file, or run iterative kernel tuning with hipprof evidence. |
+| [`hygon-tilelang-kernel-optimizer`](skills/hygon-tilelang-kernel-optimizer) | SkillHub | Optimize TileLang kernels on Hygon gfx936 and gfx938 using correctness-first baselines, profiling, roofline analysis, targeted branches, ISA verification and ablation. Covers tile-level and thread-level TileLang, async Global-to-LDS copies, gfx938 MatrixLoad, warp specialization with s_barrier, and inline HIP C. |
+| [`hygon-triton-baseline-generator`](skills/hygon-triton-baseline-generator) | SkillHub | Explicit-use-only generator for correctness-first Hygon HCU Python/Triton baseline cases and manifests. Use this skill only when the user's current message explicitly names `hygon-triton-baseline-generator` or `$hygon-triton-baseline-generator`. Do not infer or automatically trigger it from requests involving Triton kernels, Hygon HCU, baseline generation, references, shape hints, benchmarking, profiling, autotuning, performance analysis, or kernel optimization. Install alongside [`hygon-triton-kernel-optimizer`](skills/hygon-triton-kernel-optimizer). |
+| [`hygon-triton-kernel-optimizer`](skills/hygon-triton-kernel-optimizer) | SkillHub | Explicit-use-only optimizer for Hygon HCU Python/Triton kernels. Use this skill only when the user's current message explicitly names `hygon-triton-kernel-optimizer` or `$hygon-triton-kernel-optimizer`. Do not infer or automatically trigger it from requests involving Triton kernels, Hygon HCU, config selection, benchmarking, profiling, autotuning, roofline analysis, performance analysis, or kernel optimization. |
 
 ### Performance and Profiling
 
