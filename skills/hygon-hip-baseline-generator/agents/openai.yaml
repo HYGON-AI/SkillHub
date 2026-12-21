@@ -1,0 +1,7 @@
+interface:
+  display_name: "Hygon Hip Baseline Generator"
+  short_description: "Generate a Hygon HCU HIP/C++ baseline kernel and correctness harness from a Torch, Triton, TileLang,"
+  default_prompt: "Use $hygon-hip-baseline-generator to describe a representative task."
+
+policy:
+  allow_implicit_invocation: true

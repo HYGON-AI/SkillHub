@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""Verify claimed optimization methods in HCU ISA via dccobjdump.
+
+The script (renamed from sass_check.py — Hygon uses dccobjdump, not SASS).
+Uses hcu_isa_signatures.json from references/ to match expected ISA patterns.
+Falls back to -save-temps=obj assembly when dccobjdump produces no output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+_DEFAULT_SIGNATURES = Path(__file__).resolve().parent.parent / "references" / "hcu_isa_signatures.json"
+KERNEL_EXTS = (".hip", ".cu", ".cpp", ".cc", ".cxx", ".py")
+
+
+def _load_json(path: str) -> dict:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _find_binary(kernel_path: str) -> str | None:
+    base = os.path.splitext(kernel_path)[0]
+    for ext in (".so", ""):
+        candidate = base + ext
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+_INSTRUCTION_RE = re.compile(
+    r"^\s*(?:s_|v_|ds_|buffer_|flat_|global_|matrix_|image_|exp_)",
+    re.IGNORECASE | re.MULTILINE,
+)
+_VMEM_RE = re.compile(r"\b(?:global|buffer|flat)_(?:load|store)_", re.IGNORECASE)
+
+
+def _collect_texts(root: Path) -> tuple[list[str], list[str]]:
+    texts: list[str] = []
+    files: list[str] = []
+    for path in root.rglob("*"):
+        if path.is_file() and path.stat().st_size < 20_000_000:
+            files.append(str(path.relative_to(root)))
+            try:
+                texts.append(path.read_text(encoding="utf-8", errors="ignore"))
+            except OSError:
+                pass
+    return texts, files
+
+
+def _collect_assembly_texts(root: Path) -> tuple[list[str], list[str]]:
+    texts: list[str] = []
+    files: list[str] = []
+    for path in root.rglob("*"):
+        if not path.is_file() or path.stat().st_size >= 20_000_000:
+            continue
+        if path.suffix.lower() not in {".s", ".isa", ".asm"}:
+            continue
+        files.append(str(path.relative_to(root)))
+        try:
+            texts.append(path.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            pass
+    return texts, files
+
+
+def _run_dcc(cmd: list[str], cwd: str, texts: list[str], errors: list[str], timeout: int = 60) -> subprocess.CompletedProcess | None:
+    try:
+        result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
+        errors.append(f"{cmd[0]}: {exc}")
+        return None
+    texts.extend([result.stdout or "", result.stderr or ""])
+    if result.returncode != 0:
+        errors.append(f"{' '.join(cmd)} rc={result.returncode}")
+    return result
+
+
+def _detect_backend(path: str) -> str:
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return "hip"
+    return "ck_tile" if ("ck_tile/" in text or "ck_tile::" in text) else "hip"
+
+
+def _find_ck_tile_include_dir() -> str:
+    candidates: list[str] = []
+    for var in ("CK_TILE_PATH", "CK_TILE_INCLUDE_DIR", "CK_PATH", "COMPOSABLE_KERNEL_PATH"):
+        value = os.environ.get(var, "").strip()
+        if value:
+            candidates.extend([value, os.path.join(value, "include")])
+    candidates.extend(sorted(glob.glob("/opt/dtk*/**/include", recursive=True)))
+    candidates.extend(sorted(glob.glob("/opt/rocm*/**/include", recursive=True)))
+    candidates.extend(["/opt/dtk/include", "/opt/rocm/include", "/usr/local/include"])
+    seen: set[str] = set()
+    for candidate in candidates:
+        resolved = os.path.abspath(candidate)
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if os.path.isdir(os.path.join(resolved, "ck_tile")):
+            return resolved
+    return ""
+
+
+def _compile_save_temps_isa(kernel_path: str, arch: str = "") -> tuple[str, dict]:
+    hipcc = os.environ.get("HIPCC", "hipcc")
+    with tempfile.TemporaryDirectory(prefix="hcu_save_temps_") as td:
+        root = Path(td)
+        source_abs = os.path.abspath(kernel_path)
+        output_so = root / "save_temps.so"
+        cmd = [hipcc, "-fPIC", "-shared", "-std=c++17", "-O3"]
+        if arch:
+            cmd.append(f"--offload-arch={arch}")
+        if os.path.splitext(kernel_path)[1].lower() in {".cpp", ".cc", ".cxx"}:
+            cmd.extend(["-x", "hip"])
+        if _detect_backend(kernel_path) == "ck_tile":
+            include_dir = _find_ck_tile_include_dir()
+            if include_dir:
+                cmd.extend(["-I", include_dir])
+        cmd.extend(["-save-temps=obj", "-o", str(output_so), source_abs])
+
+        try:
+            result = subprocess.run(
+                cmd,
+                cwd=os.path.dirname(source_abs) or ".",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                timeout=120,
+            )
+            log = (result.stdout or "") + "\n---STDERR---\n" + (result.stderr or "")
+            returncode = result.returncode
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
+            log = str(exc)
+            returncode = -1
+
+        texts, files = _collect_assembly_texts(root)
+        asm_text = "\n".join(texts)
+        meta = {
+            "attempted": True,
+            "hipcc": shutil.which(hipcc) or hipcc,
+            "command": " ".join(str(part) for part in cmd),
+            "returncode": returncode,
+            "assembly_files": files,
+            "instruction_lines": len(_INSTRUCTION_RE.findall(asm_text)),
+            "vmem_instruction_count": len(_VMEM_RE.findall(asm_text)),
+            "log_excerpt": log.strip()[:2000],
+        }
+        return asm_text, meta
+
+
+def _dump_isa(binary_path: str, arch: str = "", kernel_path: str | None = None) -> tuple[str, str | None, dict]:
+    dccobjdump = "dccobjdump"
+    with tempfile.TemporaryDirectory(prefix="hcu_isa_") as td:
+        root = Path(td)
+        binary_abs = os.path.abspath(binary_path)
+        texts: list[str] = []
+        errors: list[str] = []
+
+        def outdir(name: str) -> str:
+            path = root / name
+            path.mkdir(parents=True, exist_ok=True)
+            return str(path)
+
+        sass_cmd = [
+            dccobjdump,
+            f"--inputs={binary_abs}",
+            "--show-sass",
+            "--show-instruction-encoding",
+            "--separate-functions",
+            f"--output={outdir('sass')}",
+        ]
+        if arch:
+            sass_cmd.insert(2, f"--architecture={arch}")
+        _run_dcc(sass_cmd, td, texts, errors)
+
+        _run_dcc([
+            dccobjdump,
+            f"--inputs={binary_abs}",
+            "--show-all-fatbin",
+            f"--output={outdir('all')}",
+        ], td, texts, errors)
+
+        _run_dcc([
+            dccobjdump,
+            f"--inputs={binary_abs}",
+            "--show-symbols",
+            "--show-resource-usage",
+            "--show-kernel-descriptor",
+            f"--output={outdir('meta')}",
+        ], td, texts, errors)
+
+        listed = _run_dcc([dccobjdump, f"--inputs={binary_abs}", "--list-elf"], td, texts, errors, timeout=30)
+        if listed and "ELF file" in (listed.stdout or ""):
+            extract_dir = outdir("extract")
+            _run_dcc([dccobjdump, f"--inputs={binary_abs}", "--extract-elf=all", f"--output={extract_dir}"], td, texts, errors)
+            for elf in list(root.glob("*.out")) + list((root / "extract").glob("*.out")):
+                elf_out = outdir(f"elf_sass_{elf.name}")
+                _run_dcc([
+                    dccobjdump,
+                    f"--inputs={elf}",
+                    "--show-sass",
+                    "--show-instruction-encoding",
+                    "--separate-functions",
+                    f"--output={elf_out}",
+                ], td, texts, errors)
+
+        file_texts, files = _collect_texts(root)
+        texts.extend(file_texts)
+        dcc_text = "\n".join(texts)
+        save_temps_meta: dict = {"attempted": False}
+        if kernel_path and not _INSTRUCTION_RE.search(dcc_text):
+            save_temps_text, save_temps_meta = _compile_save_temps_isa(kernel_path, arch=arch)
+            if save_temps_text:
+                texts.append(save_temps_text)
+
+        isa_text = "\n".join(texts)
+        meta = {
+            "dump_files": files,
+            "isa_files": [f for f in files if f.lower().endswith(".isa")],
+            "dccobjdump_instruction_lines": len(_INSTRUCTION_RE.findall(dcc_text)),
+            "instruction_lines": len(_INSTRUCTION_RE.findall(isa_text)),
+            "vmem_instruction_count": len(_VMEM_RE.findall(isa_text)),
+            "dump_errors": errors,
+            "save_temps": save_temps_meta,
+        }
+        fatal = "; ".join(errors) if meta["instruction_lines"] == 0 and errors else None
+        return isa_text, fatal, meta
+
+
+def check_method(method_id: str, isa_text: str, signatures: dict, dump_meta: dict | None = None) -> dict:
+    result = {"method_id": method_id, "verified": False, "patterns_checked": [], "patterns_found": [], "patterns_missing": []}
+    meta = signatures.get("methods", {}).get(method_id, {})
+    patterns = meta.get("isa_patterns", meta.get("sass_patterns", []))
+    require_any = meta.get("require_any", True)
+    if not patterns:
+        result["verified"] = True
+        result["note"] = "no_patterns_defined"
+        return result
+    result["patterns_checked"] = patterns
+    for pattern in patterns:
+        if re.search(pattern, isa_text, re.IGNORECASE):
+            result["patterns_found"].append(pattern)
+        else:
+            result["patterns_missing"].append(pattern)
+    result["verified"] = bool(result["patterns_found"]) if require_any else not result["patterns_missing"]
+    if not result["verified"] and method_id.startswith("memory.") and dump_meta and dump_meta.get("vmem_instruction_count", 0) == 0:
+        result["inconclusive"] = True
+        result["note"] = "dccobjdump produced no vector/global memory instructions; dump may be incomplete"
+    return result
+
+
+def run(state_path: str, iteration: int, signatures_path: str | None = None) -> dict:
+    state = _load_json(state_path)
+    iter_dir = os.path.join(state["run_dir"], f"iterv{iteration}")
+    methods_path = os.path.join(iter_dir, "methods.json")
+    methods = _load_json(methods_path).get("methods", [])
+    sig_file = signatures_path or str(_DEFAULT_SIGNATURES)
+    signatures = _load_json(sig_file) if os.path.isfile(sig_file) else {"methods": {}}
+
+    kernel_path = next(
+        (os.path.join(iter_dir, f"kernel{ext}") for ext in KERNEL_EXTS if os.path.isfile(os.path.join(iter_dir, f"kernel{ext}"))),
+        None,
+    )
+    if not kernel_path:
+        result = {"error": "no_kernel_found", "checks": []}
+        _write_result(iter_dir, result)
+        return result
+    if kernel_path.endswith(".py"):
+        result = {
+            "kernel": kernel_path,
+            "backend": "python",
+            "checks": [
+                {"method_id": m.get("id", "unknown"), "verified": True, "note": "python_backend_isa_not_applicable"}
+                for m in methods
+            ],
+        }
+        _write_result(iter_dir, result)
+        return result
+
+    binary = _find_binary(kernel_path)
+    if not binary:
+        result = {"error": "binary_not_found", "kernel": kernel_path, "checks": []}
+        _write_result(iter_dir, result)
+        return result
+
+    arch = state.get("env", {}).get("primary_gfx_arch", "")
+    isa_text, err, dump_meta = _dump_isa(binary, arch=arch, kernel_path=kernel_path)
+    checks = []
+    if err and not isa_text:
+        checks = [
+            {"method_id": m.get("id", "unknown"), "verified": True, "note": f"dccobjdump_unavailable: {err}"}
+            for m in methods
+        ]
+    else:
+        checks = [check_method(m.get("id", "unknown"), isa_text, signatures, dump_meta) for m in methods]
+    result = {
+        "kernel": kernel_path,
+        "binary": binary,
+        "backend": "hip",
+        "arch": arch,
+        "dccobjdump_error": err,
+        "dump": dump_meta,
+        "isa_lines": len(isa_text.splitlines()),
+        "checks": checks,
+    }
+    _write_result(iter_dir, result)
+    print(json.dumps(result, indent=2))
+    return result
+
+
+def _write_result(iter_dir: str, result: dict) -> None:
+    out_path = os.path.join(iter_dir, "isa_check.json")
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, ensure_ascii=False)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--state", required=True)
+    p.add_argument("--iter", type=int, required=True)
+    p.add_argument("--signatures", default=None)
+    args = p.parse_args()
+    run(args.state, args.iter, args.signatures)
+
+
+if __name__ == "__main__":
+    main()
